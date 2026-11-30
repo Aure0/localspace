@@ -64,25 +64,33 @@ class ChatModal(ModalScreen[None]):
         self._startup_task: asyncio.Task[None] | None = None
 
     def compose(self) -> ComposeResult:
+        from localspace.tui.themes import CATEGORY_GLYPHS
+
+        glyph = CATEGORY_GLYPHS.get(self._recipe.category, "▸")
         model_label = self._model_spec.name if self._model_spec else "Local LLM"
-        with Vertical(classes="modal-dialog"):
-            hdr = Text()
-            hdr.append(f"{self._recipe.icon}  {self._recipe.name} — Terminal Chat", style="bold")
-            hdr.append(f"   [{model_label}]", style="cyan")
-            yield Static(hdr, classes="modal-header")
-            yield Static("Starting local inference engine...", id="chat-status")
-            yield RichLog(id="chat-history", highlight=True, markup=False, wrap=True)
-            with Horizontal(id="chat-input-row"):
-                yield Input(
+        dialog = Vertical(
+            Static("Starting local inference engine...", id="chat-status"),
+            RichLog(id="chat-history", highlight=True, markup=False, wrap=True, min_width=1),
+            Horizontal(
+                Input(
                     placeholder="Ask anything locally... (Enter to send)",
                     id="chat-prompt",
                     disabled=True,
-                )
-                yield Button("Send", id="btn-chat-send", variant="primary", disabled=True)
-            with Horizontal(classes="modal-footer"):
-                yield Button("🌐 Open WebUI", id="btn-chat-webui", variant="default", disabled=True)
-                yield Button("Clear Chat", id="btn-chat-clear", variant="default")
-                yield Button("Close", id="btn-chat-close", variant="primary")
+                ),
+                Button("▶ Send", id="btn-chat-send", variant="primary", disabled=True),
+                id="chat-input-row",
+            ),
+            Horizontal(
+                Button("↗ Open WebUI", id="btn-chat-webui", variant="default", disabled=True),
+                Button("Clear Chat", id="btn-chat-clear", variant="default"),
+                Button("Close", id="btn-chat-close", variant="primary"),
+                classes="modal-footer",
+            ),
+            classes="modal-dialog",
+        )
+        dialog.border_title = f"{glyph} {self._recipe.name} — Terminal Chat"
+        dialog.border_subtitle = f"{model_label} · Esc to close"
+        yield dialog
 
     def on_mount(self) -> None:
         self._startup_task = asyncio.create_task(self._ensure_server_ready())

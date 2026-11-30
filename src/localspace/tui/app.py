@@ -15,7 +15,6 @@ from textual.widgets import (
     Input,
     ListView,
     Select,
-    Static,
     TabbedContent,
     TabPane,
 )
@@ -76,6 +75,7 @@ class LocalSpaceApp(App[None]):
 
     TITLE = "LocalSpace"
     SUB_TITLE = "Local AI Spaces Hub"
+    ENABLE_COMMAND_PALETTE = False
     CSS_PATH = Path(__file__).parent / "styles" / "app.tcss"
 
     BINDINGS = [
@@ -86,7 +86,7 @@ class LocalSpaceApp(App[None]):
         Binding("5", "switch_tab('tab-settings')", "Settings", show=True),
         Binding("/", "focus_search", "Search", show=True),
         Binding("f", "toggle_favorite_selected", "Favorite", show=True),
-        Binding("s", "configure_selected_space", "Space Cfg", show=True),
+        Binding("s", "configure_selected_space", "Config", show=True),
         Binding("t", "cycle_theme", "Theme", show=True),
         Binding("?", "show_help", "Help", show=True),
         Binding("q", "quit_app", "Quit", show=True),
@@ -190,12 +190,15 @@ class LocalSpaceApp(App[None]):
                     )
 
                 with Horizontal(id="spaces-split"):
-                    with Vertical(id="category-rail-pane"):
-                        yield Static("Categories", classes="pane-header")
-                        yield CategoryRail()
-                    with Vertical(id="space-list-pane"):
-                        yield Static("Spaces", id="space-list-header", classes="pane-header")
-                        yield ListView(id="space-list")
+                    rail_pane = Vertical(CategoryRail(), id="category-rail-pane")
+                    rail_pane.border_title = "Categories"
+                    yield rail_pane
+
+                    list_pane = Vertical(ListView(id="space-list"), id="space-list-pane")
+                    list_pane.border_title = "All Spaces"
+                    list_pane.border_subtitle = f"{len(self._recipes)} shown"
+                    yield list_pane
+
                     yield SpaceDetailPanel()
 
             with TabPane("▶ Running", id="tab-running"):
@@ -204,7 +207,7 @@ class LocalSpaceApp(App[None]):
             with TabPane("⚡ Hardware", id="tab-hardware"):
                 yield HardwareView(self._profile, self._plan)
 
-            with TabPane("📦 Models", id="tab-models"):
+            with TabPane("◈ Models", id="tab-models"):
                 yield ModelsView()
 
             with TabPane("⚙ Settings", id="tab-settings"):
@@ -224,6 +227,10 @@ class LocalSpaceApp(App[None]):
         self._telemetry_timer = self.set_interval(
             max(0.5, self._config.telemetry_interval_sec), self._poll_telemetry
         )
+
+    def watch_theme(self, _theme_name: str) -> None:
+        if self.is_mounted:
+            self._apply_telemetry()
 
     def _on_process_log(self, space_id: str, line: str) -> None:
         if not self.is_mounted:
@@ -327,14 +334,17 @@ class LocalSpaceApp(App[None]):
         return out
 
     def _active_category_label(self) -> str:
+        from localspace.tui.themes import CATEGORY_GLYPHS
+
         if self._active_category == "all":
-            return "All Spaces"
+            return "✦ All Spaces"
         if self._active_category == "favorites":
             return "★ Favorites"
         if self._active_category == "installed":
             return "✓ Installed"
-        lbl, icon = CATEGORY_META.get(self._active_category, (self._active_category.title(), "✦"))
-        return f"{icon} {lbl}"
+        lbl, _ = CATEGORY_META.get(self._active_category, (self._active_category.title(), "✦"))
+        glyph = CATEGORY_GLYPHS.get(self._active_category, "✦")
+        return f"{glyph} {lbl}"
 
     def _populate_space_list(self, preserve_selection: bool = False) -> None:
         if not self.is_mounted:
@@ -347,8 +357,9 @@ class LocalSpaceApp(App[None]):
             return
         lv = self.query_one("#space-list", ListView)
         items = self._filtered_recipes()
-        header = self.query_one("#space-list-header", Static)
-        header.update(f"{self._active_category_label()} · {len(items)} shown")
+        pane = self.query_one("#space-list-pane", Vertical)
+        pane.border_title = self._active_category_label()
+        pane.border_subtitle = f"{len(items)} shown"
 
         favs = self._config.favorite_ids()
         selected_idx = 0
@@ -534,7 +545,15 @@ class LocalSpaceApp(App[None]):
         now_fav = self._config.toggle_favorite(space_id)
         save_config(self._config)
         self._refresh_category_rail()
-        self._populate_space_list(preserve_selection=True)
+        if self._active_category == "favorites" or self._sort_by == "installed":
+            self._populate_space_list(preserve_selection=True)
+        else:
+            for item in self.query_one("#space-list", ListView).children:
+                if isinstance(item, SpaceListItem) and item.recipe.id == space_id:
+                    item.set_favorite(now_fav)
+                    break
+            if self._selected_space_id == space_id:
+                self._show_selected_detail()
         rec = self._recipes.get(space_id)
         name = rec.name if rec else space_id
         self.notify(f"{'★ Added to' if now_fav else '☆ Removed from'} Favorites: {name}", timeout=2.0)

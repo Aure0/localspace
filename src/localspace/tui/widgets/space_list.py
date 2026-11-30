@@ -1,4 +1,4 @@
-"""Catalog list item card for Local Spaces with favorite, custom-config, and compatibility badges."""
+"""Catalog list item card for Local Spaces with crisp glyphs, favorites, settings, and fit badges."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from textual.widgets import ListItem, Static
 from localspace.recipes.schema import Recipe
 from localspace.state import SpaceInstallState
 from localspace.system.compat import CompatibilityReport
+from localspace.tui.themes import CATEGORY_GLYPHS
 
 COMPAT_STYLES: dict[str, str] = {
     "runs_great": "bold green",
@@ -19,7 +20,7 @@ COMPAT_STYLES: dict[str, str] = {
 
 
 class SpaceListItem(ListItem):
-    """Crisp two-line Space card with star, icon, custom-settings marker, status, and fit pill."""
+    """Crisp two-line Space card with star, category glyph, custom gear, status, and fit pill."""
 
     def __init__(
         self,
@@ -41,31 +42,39 @@ class SpaceListItem(ListItem):
     def compose(self) -> ComposeResult:
         yield Static(self._render_card())
 
+    def set_favorite(self, is_favorite: bool) -> None:
+        if self.is_favorite == is_favorite:
+            return
+        self.is_favorite = is_favorite
+        if self.is_mounted:
+            self.query_one(Static).update(self._render_card())
+
     def _render_card(self) -> Text:
         t = Text(no_wrap=True, overflow="ellipsis")
-        # Line 1: Optional Star + Name + Optional Custom Gear + Compact Status
+        # Line 1: Optional Star + Category Glyph + Name + Optional Gear + Compact Status
         if self.is_favorite:
             t.append("★ ", style="bold yellow")
+        else:
+            glyph = CATEGORY_GLYPHS.get(self.recipe.category, "•")
+            t.append(f"{glyph} ", style="dim cyan")
+
         name = self.recipe.name
-        max_len = 22 if self.is_favorite else 24
+        max_len = 20 if self.has_custom_settings else 22
         if len(name) > max_len:
             name = name[: max_len - 1] + "…"
         t.append(name, style="bold")
         if self.has_custom_settings:
             t.append(" ⚙", style="cyan")
-        t.append(" ")
         if self.space_running:
-            t.append("▶", style="bold green")
+            t.append(" ▶", style="bold green")
         elif self.space_state.status == "installed":
-            t.append("✓", style="bold green")
+            t.append(" ✓", style="bold green")
         elif self.space_state.status == "broken":
-            t.append("!", style="bold red")
-        else:
-            t.append("○", style="dim")
+            t.append(" !", style="bold red")
 
-        # Line 2: Category + Compatibility pill
+        # Line 2: Indented Category + Compatibility badge
         t.append("\n")
-        t.append(f" {self.recipe.category.upper():<7}", style="dim")
+        t.append(f"  {self.recipe.category.upper():<6} ", style="dim")
         cstyle = COMPAT_STYLES.get(self.compat.level, "dim")
-        t.append(f" {self.compat.badge_icon} {self.compat.badge_label}", style=cstyle)
+        t.append(f"{self.compat.badge_icon} {self.compat.badge_label}", style=cstyle)
         return t

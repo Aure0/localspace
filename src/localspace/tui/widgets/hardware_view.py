@@ -1,4 +1,4 @@
-"""Hardware Doctor & Live Telemetry tab with sparklines and toolchain auto-bootstrap."""
+"""Hardware Doctor & Live Telemetry tab with native border-title meters, sparklines & toolchain bootstrap."""
 
 from __future__ import annotations
 
@@ -31,29 +31,55 @@ class HardwareView(Vertical):
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="hw-meters-row"):
-            with Vertical(classes="meter-card"):
-                yield Static("CPU Usage", id="cpu-meter-label", classes="section-title")
-                yield ProgressBar(total=100, show_eta=False, id="cpu-bar")
-                yield Sparkline([0.0], id="cpu-spark")
-            with Vertical(classes="meter-card"):
-                yield Static("System RAM", id="ram-meter-label", classes="section-title")
-                yield ProgressBar(total=100, show_eta=False, id="ram-bar")
-                yield Sparkline([0.0], id="ram-spark")
-            with Vertical(classes="meter-card"):
-                yield Static("GPU / VRAM", id="gpu-meter-label", classes="section-title")
-                yield ProgressBar(total=100, show_eta=False, id="gpu-bar")
-                yield Sparkline([0.0], id="gpu-spark")
+            cpu_card = Vertical(
+                ProgressBar(total=100, show_eta=False, id="cpu-bar"),
+                Sparkline([0.0], id="cpu-spark"),
+                id="cpu-meter-card",
+                classes="meter-card",
+            )
+            cpu_card.border_title = "CPU Usage"
+            cpu_card.border_subtitle = "0%"
+            yield cpu_card
+
+            ram_card = Vertical(
+                ProgressBar(total=100, show_eta=False, id="ram-bar"),
+                Sparkline([0.0], id="ram-spark"),
+                id="ram-meter-card",
+                classes="meter-card",
+            )
+            ram_card.border_title = "System RAM"
+            ram_card.border_subtitle = "0%"
+            yield ram_card
+
+            gpu_card = Vertical(
+                ProgressBar(total=100, show_eta=False, id="gpu-bar"),
+                Sparkline([0.0], id="gpu-spark"),
+                id="gpu-meter-card",
+                classes="meter-card",
+            )
+            gpu_card.border_title = "GPU / VRAM"
+            gpu_card.border_subtitle = "CPU Mode"
+            yield gpu_card
 
         with Horizontal(id="hw-bottom-row"):
-            with Vertical(id="hw-specs-card"):
-                yield Static("Detected Hardware & Compute Plan", classes="section-title")
-                yield Static(self._render_specs(), id="hw-specs-content")
-            with Vertical(id="hw-tools-card"):
-                yield Static("Toolchain & Runtime Health", classes="section-title")
-                yield Static(self._render_tools(), id="hw-tools-content")
-                with Horizontal(classes="detail-actions"):
-                    yield Button("⚡ Bootstrap Missing Tools", id="btn-bootstrap", variant="primary")
-                    yield Button("↻ Re-Scan", id="btn-rescan", variant="default")
+            specs_card = Vertical(
+                Static(self._render_specs(), id="hw-specs-content"),
+                id="hw-specs-card",
+            )
+            specs_card.border_title = "Detected Hardware & Compute Plan"
+            yield specs_card
+
+            tools_card = Vertical(
+                Static(self._render_tools(), id="hw-tools-content"),
+                Horizontal(
+                    Button("⚡ Bootstrap Tools", id="btn-bootstrap", variant="primary"),
+                    Button("↻ Re-Scan", id="btn-rescan", variant="default"),
+                    classes="detail-actions",
+                ),
+                id="hw-tools-card",
+            )
+            tools_card.border_title = "Toolchain & Runtime Health"
+            yield tools_card
 
     def _render_specs(self) -> Table:
         p = self._profile
@@ -62,11 +88,7 @@ class HardwareView(Vertical):
         t.add_column(style="bold dim", width=20)
         t.add_column()
         t.add_row("Operating System", f"{p.os_pretty} ({p.arch})")
-        avx_tags = []
-        if p.cpu_avx2:
-            avx_tags.append("AVX2")
-        if p.cpu_avx512:
-            avx_tags.append("AVX-512")
+        avx_tags = [tag for tag, ok in (("AVX2", p.cpu_avx2), ("AVX-512", p.cpu_avx512)) if ok]
         avx_str = f" [{', '.join(avx_tags)}]" if avx_tags else ""
         t.add_row("Processor", f"{p.cpu_model} ({p.cpu_cores_physical}P/{p.cpu_cores_logical}L){avx_str}")
         t.add_row("Memory (RAM)", f"{p.ram_total_gb:.2f} GB total · {p.ram_available_gb:.2f} GB available")
@@ -89,7 +111,7 @@ class HardwareView(Vertical):
             t.add_row("GPU", Text("None detected — optimized CPU mode active", style="yellow"))
 
         t.add_row("Resolved Backend", Text(f"{plan.backend.upper()} (VRAM Tier: {plan.vram_tier})", style="bold cyan"))
-        t.add_row("PyTorch Wheel Index", Text(plan.torch_index_url, style="cyan"))
+        t.add_row("PyTorch Wheel Index", Text(plan.torch_index_url, style="underline cyan"))
         t.add_row("ONNX Runtime", plan.onnxruntime_package)
         t.add_row("Decision Note", Text(plan.reason, style="dim"))
         return t
@@ -102,7 +124,7 @@ class HardwareView(Vertical):
                 out.append("  ✓ ", style="bold green")
                 out.append(f"{name:<8}", style="bold")
                 ver = st.version or "installed"
-                tag = " (LocalSpace managed)" if st.managed else ""
+                tag = " (managed)" if st.managed else ""
                 out.append(f"{ver}{tag}\n", style="dim")
             else:
                 out.append("  ✖ ", style="bold yellow")
@@ -110,7 +132,10 @@ class HardwareView(Vertical):
                 auto = "auto-bootstrapped on demand" if name in ("uv", "ffmpeg") else "install required for git repos"
                 out.append(f"missing ({auto})\n", style="yellow")
         out.append("\nTip: ", style="bold cyan")
-        out.append("LocalSpace automatically installs isolated Python versions via uv and portable ffmpeg without sudo/admin rights.", style="dim")
+        out.append(
+            "LocalSpace automatically installs isolated Python versions via uv and portable ffmpeg without sudo/admin rights.\n",
+            style="dim",
+        )
         return out
 
     def refresh_hardware(self, profile: SystemProfile, plan: ComputePlan) -> None:
@@ -124,31 +149,30 @@ class HardwareView(Vertical):
         if not self.is_mounted:
             return
         s = history.latest
-        self.query_one("#cpu-meter-label", Static).update(f"CPU Usage · {s.cpu_pct:.0f}%")
+        self.query_one("#cpu-meter-card", Vertical).border_subtitle = f"{s.cpu_pct:.0f}%"
         self.query_one("#cpu-bar", ProgressBar).update(progress=s.cpu_pct)
         cpu_pts = list(history.cpu)
         self.query_one("#cpu-spark", Sparkline).data = [0.0, *cpu_pts] if len(cpu_pts) == 1 else (cpu_pts or [0.0, 0.01])
 
-        self.query_one("#ram-meter-label", Static).update(
-            f"System RAM · {s.ram_used_gb:.1f}/{s.ram_total_gb:.0f} GB ({s.ram_pct:.0f}%)"
+        self.query_one("#ram-meter-card", Vertical).border_subtitle = (
+            f"{s.ram_used_gb:.1f}/{s.ram_total_gb:.0f} GB ({s.ram_pct:.0f}%)"
         )
         self.query_one("#ram-bar", ProgressBar).update(progress=s.ram_pct)
         ram_pts = list(history.ram)
         self.query_one("#ram-spark", Sparkline).data = [0.0, *ram_pts] if len(ram_pts) == 1 else (ram_pts or [0.0, 0.01])
 
+        gpu_card = self.query_one("#gpu-meter-card", Vertical)
         gpu_spark = self.query_one("#gpu-spark", Sparkline)
         if s.vram_pct is not None and s.vram_total_gb is not None and s.vram_used_gb is not None:
             temp = f" · {s.gpu_temp_c}°C" if s.gpu_temp_c is not None else ""
-            util = f" · GPU {s.gpu_util_pct:.0f}%" if s.gpu_util_pct is not None else ""
-            self.query_one("#gpu-meter-label", Static).update(
-                f"VRAM · {s.vram_used_gb:.1f}/{s.vram_total_gb:.0f} GB{util}{temp}"
-            )
+            util = f" · {s.gpu_util_pct:.0f}%" if s.gpu_util_pct is not None else ""
+            gpu_card.border_subtitle = f"{s.vram_used_gb:.1f}/{s.vram_total_gb:.0f} GB{util}{temp}"
             self.query_one("#gpu-bar", ProgressBar).update(progress=s.vram_pct)
             gpu_spark.display = True
             v_pts = list(history.vram)
             gpu_spark.data = [0.0, *v_pts] if len(v_pts) == 1 else (v_pts or [0.0, 0.01])
         else:
-            self.query_one("#gpu-meter-label", Static).update("GPU / VRAM · CPU Mode (No CUDA)")
+            gpu_card.border_subtitle = "CPU Mode (No CUDA)"
             self.query_one("#gpu-bar", ProgressBar).update(progress=0)
             gpu_spark.display = False
 

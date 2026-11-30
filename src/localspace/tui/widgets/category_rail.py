@@ -8,13 +8,13 @@ from textual.app import ComposeResult
 from textual.widgets import ListItem, ListView, Static
 
 from localspace.recipes.loader import CATEGORY_META, CATEGORY_ORDER
+from localspace.tui.themes import CATEGORY_GLYPHS
 
 SPECIAL_FILTERS: tuple[tuple[str, str, str], ...] = (
     ("all", "All Spaces", "✦"),
     ("favorites", "Favorites", "★"),
     ("installed", "Installed", "✓"),
 )
-
 
 _RAIL_LABELS: dict[str, str] = {
     "all": "All Spaces",
@@ -31,24 +31,9 @@ _RAIL_LABELS: dict[str, str] = {
     "agents": "Agents & RAG",
 }
 
-_RAIL_GLYPHS: dict[str, str] = {
-    "all": "✦",
-    "favorites": "★",
-    "installed": "✓",
-    "llm": "▸",
-    "image": "◈",
-    "vision": "◎",
-    "video": "▶",
-    "speech": "♪",
-    "audio": "♫",
-    "3d": "◇",
-    "ocr": "▤",
-    "agents": "❖",
-}
-
 
 class CategoryRailItem(ListItem):
-    """Compact category row with aligned glyph, full name, and right-aligned count badge."""
+    """Compact category row with aligned universal glyph, full name, and right-aligned count."""
 
     def __init__(self, filter_key: str, icon: str, label: str, count: int) -> None:
         super().__init__()
@@ -58,8 +43,11 @@ class CategoryRailItem(ListItem):
         self.count = count
 
     def compose(self) -> ComposeResult:
-        t = Text()
-        glyph = _RAIL_GLYPHS.get(self.filter_key, "•")
+        yield Static(self._render_row(), classes="rail-row-label")
+
+    def _render_row(self) -> Text:
+        t = Text(no_wrap=True)
+        glyph = CATEGORY_GLYPHS.get(self.filter_key, "•")
         name = _RAIL_LABELS.get(self.filter_key, self.label_text)
         icon_style = (
             "bold yellow"
@@ -68,11 +56,18 @@ class CategoryRailItem(ListItem):
         )
         t.append(f"{glyph} ", style=icon_style)
         t.append(
-            f"{name:<15}",
+            f"{name:<14}",
             style="bold" if self.filter_key in ("all", "favorites", "installed") else "",
         )
         t.append(f" {self.count:>2}", style="dim")
-        yield Static(t)
+        return t
+
+    def update_count(self, count: int) -> None:
+        if self.count == count:
+            return
+        self.count = count
+        if self.is_mounted:
+            self.query_one(Static).update(self._render_row())
 
 
 class CategoryRail(ListView):
@@ -83,15 +78,33 @@ class CategoryRail(ListView):
         self._keys: list[str] = []
 
     def refresh_counts(self, counts: dict[str, int], active_key: str = "all") -> None:
-        self._rebuild_rail(dict(counts), active_key)
-
-    @work(exclusive=True)
-    async def _rebuild_rail(self, counts: dict[str, int], active_key: str) -> None:
         entries: list[tuple[str, str, str]] = list(SPECIAL_FILTERS)
         for cat in CATEGORY_ORDER:
             lbl, icon = CATEGORY_META[cat]
             entries.append((cat, lbl, icon))
+        keys = [k for k, _, _ in entries]
 
+        # Fast zero-flicker in-place count update when the 12 rows are already mounted
+        if self._keys == keys and len(self.children) == len(entries):
+            target_idx = 0
+            for idx, (child, key) in enumerate(zip(self.children, keys, strict=False)):
+                if isinstance(child, CategoryRailItem):
+                    child.update_count(counts.get(key, 0))
+                if key == active_key:
+                    target_idx = idx
+            if self.index != target_idx:
+                self.index = target_idx
+            return
+
+        self._rebuild_rail(entries, dict(counts), active_key)
+
+    @work(exclusive=True)
+    async def _rebuild_rail(
+        self,
+        entries: list[tuple[str, str, str]],
+        counts: dict[str, int],
+        active_key: str,
+    ) -> None:
         items: list[CategoryRailItem] = []
         keys: list[str] = []
         target_idx = 0

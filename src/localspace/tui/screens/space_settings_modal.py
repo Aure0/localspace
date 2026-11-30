@@ -1,4 +1,4 @@
-"""Comprehensive Per-Space Settings & Launch Profiles modal (zero code edits required)."""
+"""Comprehensive Per-Space Settings & Launch Profiles modal with studio-grade polish."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from localspace.state import (
     parse_env_text,
     save_config,
 )
+from localspace.tui.themes import CATEGORY_GLYPHS
 
 
 class SpaceSettingsModal(ModalScreen[bool | None]):
@@ -41,155 +42,178 @@ class SpaceSettingsModal(ModalScreen[bool | None]):
 
     def _profile_options(self) -> list[tuple[str, str]]:
         return [
-            ("(None — Base Space Settings)", "__none__"),
+            ("Base Space Settings", "__none__"),
             *((f"Preset: {name}", name) for name in sorted(self._ss.profiles.keys())),
         ]
 
     def compose(self) -> ComposeResult:
         ss = self._ss
-        model_opts = [("(Auto — hardware recommended)", "__auto__")] + [
+        glyph = CATEGORY_GLYPHS.get(self._recipe.category, "✦")
+        model_opts = [("Auto (hardware recommended)", "__auto__")] + [
             (f"{m.name} ({m.size_gb:.1f} GB)", m.id) for m in self._recipe.models
         ]
         cur_model = ss.default_model_id if any(m.id == ss.default_model_id for m in self._recipe.models) else "__auto__"
         cur_browser = "inherit" if ss.auto_open_browser is None else ("always" if ss.auto_open_browser else "never")
         cur_prof = ss.active_profile if ss.active_profile in ss.profiles else "__none__"
 
-        with Vertical(classes="modal-dialog"):
-            hdr = Text()
-            hdr.append(f"⚙ Space Settings — {self._recipe.icon} {self._recipe.name}", style="bold")
-            hdr.append(f"  ({self._recipe.id})", style="dim")
-            hdr.append("\nCustomize compute, flags, environment, models, and Launch Profiles without editing code.", style="dim")
-            yield Static(hdr, classes="modal-header")
+        # Build the 4 native border-titled sections cleanly
+        card1 = Vertical(
+            Horizontal(
+                Select(self._profile_options(), value=cur_prof, allow_blank=False, id="ss-active-profile"),
+                Input(placeholder="New profile name (e.g. Fast Draft)", id="ss-profile-name"),
+                Button("✓ Save Profile", id="btn-ss-save-profile", variant="primary"),
+                Button("✕ Delete", id="btn-ss-del-profile", variant="error"),
+                classes="settings-row",
+            ),
+            Horizontal(
+                Static("Quick Templates:", classes="settings-inline-label"),
+                Button("⚡ Fast Draft", id="btn-preset-fast", variant="default"),
+                Button("★ High Quality", id="btn-preset-quality", variant="default"),
+                Button("◎ CPU Safe", id="btn-preset-cpu", variant="default"),
+                classes="settings-quick-row",
+            ),
+            classes="section-card",
+        )
+        card1.border_title = "1. Launch Profiles (Named Presets)"
 
-            with VerticalScroll(id="space-settings-scroll"):
-                # 1. Launch Profiles (Presets)
-                with Vertical(classes="section-card"):
-                    yield Static("1. Launch Profiles (Named Presets)", classes="section-title")
-                    yield Static(
-                        "Switch presets or save your current settings below as a reusable profile.",
-                        classes="form-field-help",
-                    )
-                    with Horizontal(classes="settings-row"):
-                        yield Select(
-                            self._profile_options(),
-                            value=cur_prof,
-                            allow_blank=False,
-                            id="ss-active-profile",
-                        )
-                        yield Input(placeholder="New profile name (e.g. Fast Draft)", id="ss-profile-name")
-                        yield Button("💾 Save Profile", id="btn-ss-save-profile", variant="primary")
-                        yield Button("🗑 Delete", id="btn-ss-del-profile", variant="error")
-                    with Horizontal(classes="settings-quick-row"):
-                        yield Static("Quick Templates:", classes="settings-inline-label")
-                        yield Button("⚡ Fast Draft", id="btn-preset-fast", variant="default")
-                        yield Button("💎 High Quality", id="btn-preset-quality", variant="default")
-                        yield Button("🖥 CPU Safe", id="btn-preset-cpu", variant="default")
+        card2 = Vertical(
+            Horizontal(
+                Vertical(
+                    Static("Compute Backend", classes="form-field-label"),
+                    Select(
+                        [("Auto (Inherit Global)", "auto"), ("Force CUDA GPU", "cuda"), ("Force CPU", "cpu")],
+                        value=ss.backend_override,
+                        allow_blank=False,
+                        id="ss-backend",
+                    ),
+                    classes="settings-col",
+                ),
+                Vertical(
+                    Static("VRAM Tier Override", classes="form-field-label"),
+                    Select(
+                        [
+                            ("Auto-Detect VRAM", "auto"),
+                            ("CPU Tier", "cpu"),
+                            ("Low (4–6 GB)", "low"),
+                            ("Medium (6–10 GB)", "medium"),
+                            ("High (12–16 GB)", "high"),
+                            ("Ultra (24+ GB)", "ultra"),
+                        ],
+                        value=ss.vram_tier_override,
+                        allow_blank=False,
+                        id="ss-vram-tier",
+                    ),
+                    classes="settings-col",
+                ),
+                Vertical(
+                    Static("Auto-Open Browser", classes="form-field-label"),
+                    Select(
+                        [("Inherit Global", "inherit"), ("Always Open", "always"), ("Never Open", "never")],
+                        value=cur_browser,
+                        allow_blank=False,
+                        id="ss-browser",
+                    ),
+                    classes="settings-col",
+                ),
+                classes="settings-grid-row",
+            ),
+            Horizontal(
+                Vertical(
+                    Static("Custom Server Port", classes="form-field-label"),
+                    Input(
+                        value=str(ss.port) if ss.port else "",
+                        placeholder=self._default_port_hint(),
+                        id="ss-port",
+                    ),
+                    classes="settings-col",
+                ),
+                Vertical(
+                    Static("Custom Bind Host", classes="form-field-label"),
+                    Input(
+                        value=ss.host or "",
+                        placeholder=f"Global: {self._config.default_host}",
+                        id="ss-host",
+                    ),
+                    classes="settings-col",
+                ),
+                Vertical(
+                    Static("Preferred Default Model", classes="form-field-label"),
+                    Select(model_opts, value=cur_model, allow_blank=False, id="ss-model"),
+                    classes="settings-col",
+                ),
+                classes="settings-grid-row",
+            ),
+            classes="section-card",
+        )
+        card2.border_title = "2. Compute, Model & Server Overrides"
 
-                # 2. Compute & Runtime Overrides
-                with Vertical(classes="section-card"):
-                    yield Static("2. Compute, Model & Server Overrides", classes="section-title")
-                    with Horizontal(classes="settings-grid-row"):
-                        with Vertical(classes="settings-col"):
-                            yield Static("Compute Backend", classes="form-field-label")
-                            yield Select(
-                                [("Auto (Inherit Global)", "auto"), ("Force CUDA GPU", "cuda"), ("Force CPU", "cpu")],
-                                value=ss.backend_override,
-                                allow_blank=False,
-                                id="ss-backend",
-                            )
-                        with Vertical(classes="settings-col"):
-                            yield Static("VRAM Tier Override", classes="form-field-label")
-                            yield Select(
-                                [
-                                    ("Auto-Detect VRAM", "auto"),
-                                    ("CPU Tier", "cpu"),
-                                    ("Low (4–6 GB)", "low"),
-                                    ("Medium (6–10 GB)", "medium"),
-                                    ("High (12–16 GB)", "high"),
-                                    ("Ultra (24+ GB)", "ultra"),
-                                ],
-                                value=ss.vram_tier_override,
-                                allow_blank=False,
-                                id="ss-vram-tier",
-                            )
-                        with Vertical(classes="settings-col"):
-                            yield Static("Auto-Open Browser", classes="form-field-label")
-                            yield Select(
-                                [("Inherit Global", "inherit"), ("Always Open", "always"), ("Never Open", "never")],
-                                value=cur_browser,
-                                allow_blank=False,
-                                id="ss-browser",
-                            )
+        env_ta = TextArea(format_env_text(ss.env), id="ss-env")
+        env_ta.styles.height = 5
+        card3 = Vertical(
+            Static("Extra CLI Launch Arguments", classes="form-field-label"),
+            Input(
+                value=format_args_text(ss.extra_args),
+                placeholder="e.g. --lowvram --preview-method auto --ctx-size 8192",
+                id="ss-extra-args",
+            ),
+            Static("Custom Environment Variables (one KEY=VALUE per line)", classes="form-field-label"),
+            env_ta,
+            Static("Custom Output Directory Override", classes="form-field-label"),
+            Input(
+                value=ss.output_dir_override or "",
+                placeholder="Blank = ~/.localspace/outputs/<space_id>",
+                id="ss-output-dir",
+            ),
+            classes="section-card",
+        )
+        card3.border_title = "3. Extra Flags, Environment & Output Folder"
 
-                    with Horizontal(classes="settings-grid-row"):
-                        with Vertical(classes="settings-col"):
-                            yield Static("Custom Server Port", classes="form-field-label")
-                            yield Input(
-                                value=str(ss.port) if ss.port else "",
-                                placeholder=self._default_port_hint(),
-                                id="ss-port",
-                            )
-                        with Vertical(classes="settings-col"):
-                            yield Static("Custom Bind Host", classes="form-field-label")
-                            yield Input(
-                                value=ss.host or "",
-                                placeholder=f"Global: {self._config.default_host} (or 0.0.0.0 for LAN)",
-                                id="ss-host",
-                            )
-                        with Vertical(classes="settings-col"):
-                            yield Static("Preferred Default Model", classes="form-field-label")
-                            yield Select(model_opts, value=cur_model, allow_blank=False, id="ss-model")
+        card4 = Vertical(
+            Horizontal(
+                Vertical(
+                    Static("Python Version Override", classes="form-field-label"),
+                    Input(
+                        value=ss.python_version_override or "",
+                        placeholder=f"Recipe default: {self._recipe.install.python_version}",
+                        id="ss-python",
+                    ),
+                    classes="settings-col",
+                ),
+                Vertical(
+                    Static("Git Branch / Tag / Ref", classes="form-field-label"),
+                    Input(
+                        value=ss.git_ref_override or "",
+                        placeholder=self._recipe.install.git_ref or "Default branch",
+                        id="ss-git-ref",
+                    ),
+                    classes="settings-col",
+                ),
+                classes="settings-grid-row",
+            ),
+            Static("Extra Pip Packages (space or comma separated)", classes="form-field-label"),
+            Input(
+                value=" ".join(ss.extra_pip_packages),
+                placeholder="e.g. xformers sageattention triton",
+                id="ss-extra-pip",
+            ),
+            classes="section-card",
+        )
+        card4.border_title = "4. Installation & Dependency Overrides"
 
-                # 3. Custom CLI Flags, Env & Output Dir
-                with Vertical(classes="section-card"):
-                    yield Static("3. Extra Launch Flags, Environment Variables & Output Folder", classes="section-title")
-                    yield Static("Extra CLI Launch Arguments (appended automatically on launch)", classes="form-field-label")
-                    yield Input(
-                        value=format_args_text(ss.extra_args),
-                        placeholder="e.g. --lowvram --preview-method auto --ctx-size 8192",
-                        id="ss-extra-args",
-                    )
-                    yield Static("Custom Environment Variables (one KEY=VALUE per line)", classes="form-field-label")
-                    env_ta = TextArea(format_env_text(ss.env), id="ss-env")
-                    env_ta.styles.height = 5
-                    yield env_ta
-                    yield Static("Custom Output Directory Override (blank = default ~/.localspace/outputs/<id>)", classes="form-field-label")
-                    yield Input(
-                        value=ss.output_dir_override or "",
-                        placeholder="/path/to/custom/outputs",
-                        id="ss-output-dir",
-                    )
-
-                # 4. Install & Dependency Overrides
-                with Vertical(classes="section-card"):
-                    yield Static("4. Installation & Dependency Overrides (applied on Install / Reinstall)", classes="section-title")
-                    with Horizontal(classes="settings-grid-row"):
-                        with Vertical(classes="settings-col"):
-                            yield Static("Python Version Override", classes="form-field-label")
-                            yield Input(
-                                value=ss.python_version_override or "",
-                                placeholder=f"Recipe default: {self._recipe.install.python_version}",
-                                id="ss-python",
-                            )
-                        with Vertical(classes="settings-col"):
-                            yield Static("Git Branch / Tag / Ref", classes="form-field-label")
-                            yield Input(
-                                value=ss.git_ref_override or "",
-                                placeholder=self._recipe.install.git_ref or "Default branch",
-                                id="ss-git-ref",
-                            )
-                    yield Static("Extra Pip Packages (space or comma separated)", classes="form-field-label")
-                    yield Input(
-                        value=" ".join(ss.extra_pip_packages),
-                        placeholder="e.g. xformers sageattention triton",
-                        id="ss-extra-pip",
-                    )
-
-            yield Static("", id="ss-status")
-            with Horizontal(classes="modal-footer"):
-                yield Button("↺ Reset Defaults", id="btn-ss-reset", variant="error")
-                yield Button("Cancel", id="btn-ss-cancel", variant="default")
-                yield Button("✓ Save Space Settings", id="btn-ss-save", variant="success")
+        dialog = Vertical(
+            VerticalScroll(card1, card2, card3, card4, id="space-settings-scroll"),
+            Static("", id="ss-status"),
+            Horizontal(
+                Button("↺ Reset Defaults", id="btn-ss-reset", variant="error"),
+                Button("Cancel", id="btn-ss-cancel", variant="default"),
+                Button("✓ Save Space Settings", id="btn-ss-save", variant="success"),
+                classes="modal-footer",
+            ),
+            classes="modal-dialog",
+        )
+        dialog.border_title = f"⚙ Space Settings · {glyph} {self._recipe.name} ({self._recipe.id})"
+        dialog.border_subtitle = "Esc to cancel"
+        yield dialog
 
     def _set_status(self, msg: str, error: bool = False) -> None:
         st = self.query_one("#ss-status", Static)
@@ -253,7 +277,7 @@ class SpaceSettingsModal(ModalScreen[bool | None]):
         self._ss.profiles[name] = prof
         self._ss.active_profile = name
         self._refresh_profile_dropdown(name)
-        self._set_status(f"Created & activated Launch Profile '{name}' ({desc}). Click Save to apply!")
+        self._set_status(f"Created & activated Launch Profile '{name}' ({desc}). Click Save to persist!")
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         bid = event.button.id or ""

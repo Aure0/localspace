@@ -18,6 +18,7 @@ from localspace.engine.process import resolve_launch_command, terminate_process_
 from localspace.paths import is_windows
 from localspace.recipes.schema import LaunchModeSpec, Recipe
 from localspace.system.compat import CompatibilityReport
+from localspace.tui.themes import CATEGORY_GLYPHS
 
 
 def _clean_path_input(raw: str) -> str:
@@ -50,52 +51,74 @@ class RunnerModal(ModalScreen[None]):
         self._running = False
 
     def compose(self) -> ComposeResult:
-        with Vertical(classes="modal-dialog"):
-            hdr = Text()
-            hdr.append(f"{self._recipe.icon}  {self._recipe.name} — {self._mode.label}", style="bold")
-            if self._mode.description:
-                hdr.append(f"\n{self._mode.description}", style="dim")
-            yield Static(hdr, classes="modal-header")
+        glyph = CATEGORY_GLYPHS.get(self._recipe.category, "✦")
 
-            with Horizontal(id="runner-body"):
-                with VerticalScroll(id="runner-form-scroll"):
-                    yield Static("Parameters", classes="section-title")
-                    for inp in self._mode.inputs:
-                        req_mark = " *" if inp.required else ""
-                        yield Static(f"{inp.label}{req_mark}", classes="form-field-label")
-                        if inp.help:
-                            yield Static(inp.help, classes="form-field-help")
-                        wid = f"field-{inp.name}"
-                        if inp.type == "select":
-                            opts = [(opt, opt) for opt in inp.options]
-                            val = (
-                                str(inp.default)
-                                if inp.default in inp.options
-                                else (inp.options[0] if inp.options else Select.BLANK)
-                            )
-                            yield Select(opts, value=val, id=wid, allow_blank=False)
-                        elif inp.type == "bool":
-                            yield Switch(value=bool(inp.default), id=wid)
-                        elif inp.type == "textarea":
-                            ta = TextArea(str(inp.default or ""), id=wid)
-                            ta.styles.height = 5
-                            yield ta
-                        else:
-                            yield Input(
-                                value=str(inp.default or ""),
-                                placeholder=inp.placeholder,
-                                id=wid,
-                            )
+        form_widgets: list[Any] = []
+        for inp in self._mode.inputs:
+            req_mark = " *" if inp.required else ""
+            form_widgets.append(Static(f"{inp.label}{req_mark}", classes="form-field-label"))
+            if inp.help:
+                form_widgets.append(Static(inp.help, classes="form-field-help"))
+            wid = f"field-{inp.name}"
+            if inp.type == "select":
+                opts = [(opt, opt) for opt in inp.options]
+                val = (
+                    str(inp.default)
+                    if inp.default in inp.options
+                    else (inp.options[0] if inp.options else Select.BLANK)
+                )
+                form_widgets.append(Select(opts, value=val, id=wid, allow_blank=False))
+            elif inp.type == "bool":
+                form_widgets.append(Switch(value=bool(inp.default), id=wid))
+            elif inp.type == "textarea":
+                ta = TextArea(str(inp.default or ""), id=wid)
+                ta.styles.height = 5
+                form_widgets.append(ta)
+            else:
+                form_widgets.append(
+                    Input(
+                        value=str(inp.default or ""),
+                        placeholder=inp.placeholder,
+                        id=wid,
+                    )
+                )
 
-                with Vertical(id="runner-output-pane"):
-                    yield Static("Live Output & Preview", classes="section-title")
-                    yield Static("", id="runner-preview")
-                    yield RichLog(id="runner-log", highlight=True, markup=False, wrap=True)
+        form_scroll = VerticalScroll(*form_widgets, id="runner-form-scroll")
+        form_scroll.border_title = "Parameters"
 
-            with Horizontal(classes="modal-footer"):
-                yield Button("▶ Run Space", id="btn-runner-go", variant="success")
-                yield Button("■ Stop", id="btn-runner-stop", variant="error", disabled=True)
-                yield Button("Close", id="btn-runner-close", variant="default")
+        output_pane = Vertical(
+            Static("", id="runner-preview"),
+            RichLog(id="runner-log", highlight=True, markup=False, wrap=True, min_width=1),
+            id="runner-output-pane",
+        )
+        output_pane.border_title = "Live Output & Preview"
+
+        children: list[Any] = []
+        if self._mode.description:
+            children.append(Static(Text(self._mode.description, style="dim"), classes="modal-header"))
+        children.append(Horizontal(form_scroll, output_pane, id="runner-body"))
+        children.append(
+            Horizontal(
+                Button("▶ Run Space", id="btn-runner-go", variant="success"),
+                Button("■ Stop", id="btn-runner-stop", variant="error", disabled=True),
+                Button("Close", id="btn-runner-close", variant="default"),
+                classes="modal-footer",
+            )
+        )
+
+        dialog = Vertical(*children, classes="modal-dialog")
+        dialog.border_title = f"{glyph} {self._recipe.name} — {self._mode.label}"
+        dialog.border_subtitle = "Esc to close"
+        yield dialog
+
+    def on_mount(self) -> None:
+        self.call_after_refresh(self._write_idle_hint)
+
+    def _write_idle_hint(self) -> None:
+        if self.is_mounted:
+            self.query_one("#runner-log", RichLog).write(
+                "Configure parameters on the left and click ▶ Run Space to execute locally."
+            )
 
     def _collect_inputs(self) -> tuple[dict[str, Any], list[str]]:
         values: dict[str, Any] = {}
@@ -217,7 +240,7 @@ class RunnerModal(ModalScreen[None]):
         if ext == ".wav":
             wf = await asyncio.to_thread(render_wav_waveform, first, 48)
             if self.is_mounted:
-                preview.update(Text(f"🔊 {first}\n{wf}", style="bold cyan"))
+                preview.update(Text(f"♪ {first}\n{wf}", style="bold cyan"))
             return
         listing = "\n".join(f"• {p}" for p in outputs)
         preview.update(Text(f"Saved Output(s):\n{listing}", style="bold green"))

@@ -47,20 +47,23 @@ class InstallModal(ModalScreen[str | None]):
         self._t0 = time.perf_counter()
 
     def compose(self) -> ComposeResult:
-        with Vertical(classes="modal-dialog"):
-            header = Text()
-            header.append(f"{self._recipe.icon}  Installing {self._recipe.name}", style="bold")
-            header.append(
-                f"   [{self._plan.backend.upper()} · {self._plan.torch_index_tag}]",
-                style="cyan",
-            )
-            yield Static(header, classes="modal-header")
-            yield Static("Preparing zero-error isolated environment...", id="install-step-label")
-            yield ProgressBar(total=100, show_eta=False, id="install-progress-bar")
-            yield RichLog(id="install-log", highlight=True, markup=False, wrap=True)
-            with Horizontal(classes="modal-footer"):
-                yield Button("▶ Launch Now", id="btn-install-launch", variant="success", disabled=True)
-                yield Button("Close", id="btn-install-close", variant="primary", disabled=True)
+        from localspace.tui.themes import CATEGORY_GLYPHS
+
+        glyph = CATEGORY_GLYPHS.get(self._recipe.category, "✦")
+        dialog = Vertical(
+            Static("Preparing zero-error isolated environment...", id="install-step-label"),
+            ProgressBar(total=100, show_eta=False, id="install-progress-bar"),
+            RichLog(id="install-log", highlight=True, markup=False, wrap=True, min_width=1),
+            Horizontal(
+                Button("▶ Launch Now", id="btn-install-launch", variant="success", disabled=True),
+                Button("Close", id="btn-install-close", variant="primary", disabled=True),
+                classes="modal-footer",
+            ),
+            classes="modal-dialog",
+        )
+        dialog.border_title = f"⬇ Installing {glyph} {self._recipe.name}"
+        dialog.border_subtitle = f"{self._plan.backend.upper()} · {self._plan.torch_index_tag}"
+        yield dialog
 
     def on_mount(self) -> None:
         self._run_install()

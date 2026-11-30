@@ -12,6 +12,7 @@ from localspace.engine.models import get_vault_disk_usage_bytes, is_model_downlo
 from localspace.paths import get_models_dir
 from localspace.recipes.schema import ModelSpec, Recipe
 from localspace.system.compat import CompatibilityReport
+from localspace.tui.themes import CATEGORY_GLYPHS
 
 
 class ModelsView(Vertical):
@@ -36,10 +37,12 @@ class ModelsView(Vertical):
     def compose(self) -> ComposeResult:
         with Horizontal(id="models-toolbar"):
             yield Static("Local Model Vault", id="models-summary")
-            yield Button("⬇ Download Selected", id="btn-vault-download", variant="primary")
-            yield Button("🗑 Delete Selected", id="btn-vault-delete", variant="error")
+            yield Button("⬇ Download", id="btn-vault-download", variant="primary")
+            yield Button("✕ Delete", id="btn-vault-delete", variant="error")
             yield Button("↻ Refresh", id="btn-vault-refresh", variant="default")
-        yield DataTable(id="models-table", cursor_type="row")
+        dt = DataTable(id="models-table", cursor_type="row", zebra_stripes=True)
+        dt.border_title = "Managed Checkpoints"
+        yield dt
 
     def on_mount(self) -> None:
         table = self.query_one("#models-table", DataTable)
@@ -53,13 +56,13 @@ class ModelsView(Vertical):
         if not self.is_mounted:
             return
         usage_gb = get_vault_disk_usage_bytes() / (1024**3)
-        self.query_one("#models-summary", Static).update(
-            Text.from_markup(
-                f"[bold]Local Model Vault[/bold]  ·  "
-                f"[cyan]{get_models_dir()}[/cyan]  ·  "
-                f"Used: [bold]{usage_gb:.2f} GB[/bold]"
-            )
-        )
+        summary = Text(no_wrap=True, overflow="ellipsis")
+        summary.append("Local Model Vault", style="bold")
+        summary.append("  ·  ", style="dim")
+        summary.append(str(get_models_dir()), style="cyan")
+        summary.append("  ·  Used: ", style="dim")
+        summary.append(f"{usage_gb:.2f} GB", style="bold")
+        self.query_one("#models-summary", Static).update(summary)
         table = self.query_one("#models-table", DataTable)
         table.clear()
         self._row_keys.clear()
@@ -67,6 +70,7 @@ class ModelsView(Vertical):
             compat = compats.get(recipe.id)
             for m in recipe.models:
                 self._add_model_row(table, recipe, m, compat)
+        table.border_subtitle = f"{len(self._row_keys)} checkpoints"
 
     def _add_model_row(
         self,
@@ -81,8 +85,9 @@ class ModelsView(Vertical):
         fit = Text("★ Recommended", style="bold yellow") if is_rec else Text("Optional", style="dim")
         key = f"{recipe.id}:{model.id}"
         self._row_keys.append((recipe.id, model.id))
+        glyph = CATEGORY_GLYPHS.get(recipe.category, "•")
         table.add_row(
-            f"{recipe.icon} {recipe.name}",
+            f"{glyph} {recipe.name}",
             model.name,
             f"{model.size_gb:.2f} GB",
             f"{model.min_vram_gb:.0f} GB" if model.min_vram_gb > 0 else "CPU OK",

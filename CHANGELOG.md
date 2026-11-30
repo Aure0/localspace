@@ -5,6 +5,17 @@ All notable changes to **LocalSpace** are documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/) and updates its
 documentation in [`docs/`](docs/README.md) alongside every feature, recipe, or CLI change.
 
+## [0.2.1] - 2026-11-30
+
+### Improved (Studio-Grade TUI & CLI Visual Polish)
+- **Zero-Tofu Cross-Platform Typography**: Replaced raw color emojis across every TUI tab, header, category rail, catalog item, modal, and Rich CLI table with universal single-width BMP geometric glyphs (`✦ ★ ✓ ▸ ◈ ◎ ▶ ♪ ♫ ◇ ▤ ❖ ◆ ↗ ⬇ ↻ ✕ ■ ⚙ ✎`) that align cleanly on Windows PowerShell 5.1, Windows Terminal, Linux, and macOS.
+- **Bespoke 1-Row Flat Pill Buttons & Hairline Rounded Inputs**: Replaced Textual's default 3-row beveled buttons and thick half-block input borders with sleek 1-row flat pill buttons, refined legible disabled states, and clean hairline rounded `Input`, `Select`, and `TextArea` fields with subtle focus highlights.
+- **Native `border-title` / `border-subtitle` Card Framing**: Upgraded all 3 catalog panes, Inspector cards, Hardware meters (with full-width progress bars & live subtitles), Running console, Model Vault zebra table, Global Settings cards, and all 5 modals (`SpaceSettingsModal`, `RunnerModal`, `HelpModal`, `InstallModal`, `ChatModal`) to native rounded titled frames inspired by `btop` and `lazygit`.
+- **Smooth Prose Reflow & Balanced Responsive Layout**: Automatically unwraps hard YAML line breaks inside Inspector descriptions (`_reflow_prose()`), splits primary launch pills from management controls so buttons never clip, adds load-aware semantic colors to TopBar CPU/RAM/VRAM telemetry, instantly syncs the TopBar theme indicator (`watch_theme`), and fits all Footer shortcuts cleanly even on compact `116×32` terminals.
+
+### Fixed
+- **Windows / `uv tool install` Wheel Build**: Removed duplicate `[tool.hatch.build.targets.wheel.force-include]` entries in `pyproject.toml` that triggered `ValueError: A second file is being added to the wheel archive at the same path: localspace/runners/__init__.py` during `uv tool install git+...`, and added permanent `uv build --wheel` + archive integrity checks to GitHub Actions CI across Linux and Windows.
+
 ## [0.2.0] - 2026-11-30
 
 ### Added

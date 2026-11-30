@@ -1,14 +1,163 @@
-/* LocalSpace — Modern, Clean & Accessible Textual CSS (v0.2 3-Pane + Settings) */
+/* LocalSpace — Studio-Grade Modern & Accessible Textual Design System */
+
+* {
+    scrollbar-size: 1 1;
+    scrollbar-color: $panel;
+    scrollbar-color-hover: $primary 75%;
+    scrollbar-color-active: $primary;
+    scrollbar-background: $background;
+    scrollbar-background-hover: $background;
+    scrollbar-background-active: $background;
+    scrollbar-corner-color: $background;
+}
 
 Screen {
     background: $background;
     color: $foreground;
 }
 
-/* Top Brand & Telemetry Header */
+/* ── Bespoke Sleek 1-Row Pill Buttons (replaces chunky default beveled buttons) ── */
+Button {
+    height: 1;
+    min-width: 6;
+    width: auto;
+    border: none;
+    padding: 0 1;
+    background: $panel;
+    color: $foreground;
+    text-style: none;
+}
+
+Button:hover {
+    background: $primary 30%;
+    color: $foreground;
+    text-style: bold;
+}
+
+Button:focus {
+    background: $primary 45%;
+    color: $foreground;
+    text-style: bold underline;
+}
+
+Button.-primary {
+    background: $primary;
+    color: $background;
+    text-style: bold;
+}
+
+Button.-primary:hover {
+    background: $accent;
+    color: $background;
+}
+
+Button.-success {
+    background: $success;
+    color: $background;
+    text-style: bold;
+}
+
+Button.-success:hover {
+    background: $success 82%;
+    color: $background;
+}
+
+Button.-warning {
+    background: $warning;
+    color: $background;
+    text-style: bold;
+}
+
+Button.-warning:hover {
+    background: $warning 82%;
+    color: $background;
+}
+
+Button.-error {
+    background: $error;
+    color: $background;
+    text-style: bold;
+}
+
+Button.-error:hover {
+    background: $error 82%;
+    color: $background;
+}
+
+Button:disabled {
+    background: $panel 55%;
+    color: $foreground 45%;
+    text-style: none;
+    opacity: 1.0;
+}
+
+/* ── Crisp Hairline Rounded Inputs, Selects & TextAreas ── */
+Input {
+    height: 3;
+    border: round $panel;
+    background: $background;
+    color: $foreground;
+    padding: 0 1;
+}
+
+Input:hover {
+    border: round $primary 55%;
+}
+
+Input:focus {
+    border: round $primary;
+    background: $background;
+}
+
+Select {
+    height: 3;
+}
+
+Select > SelectCurrent {
+    height: 3;
+    border: round $panel;
+    background: $background;
+    color: $foreground;
+    padding: 0 1;
+}
+
+Select:hover > SelectCurrent {
+    border: round $primary 55%;
+}
+
+Select:focus > SelectCurrent {
+    border: round $primary;
+}
+
+SelectOverlay {
+    border: round $primary;
+    background: $surface;
+}
+
+TextArea {
+    border: round $panel;
+    background: $background;
+}
+
+TextArea:focus {
+    border: round $primary;
+}
+
+Switch {
+    border: none;
+    background: $panel;
+    padding: 0 1;
+    height: 1;
+}
+
+Switch.-on {
+    background: $success 35%;
+}
+
+/* ── Top Brand & Live Telemetry Header Bar ── */
 TopBar {
     dock: top;
-    height: 3;
+    height: 2;
     background: $surface;
     border-bottom: solid $panel;
     padding: 0 2;
@@ -18,26 +167,26 @@ TopBar {
 
 TopBar #brand-box {
     width: auto;
-    height: 100%;
+    height: 1;
     content-align: left middle;
     padding-right: 2;
 }
 
 TopBar #hw-pill {
     width: 1fr;
-    height: 100%;
+    height: 1;
     content-align: center middle;
     color: $accent;
 }
 
 TopBar #telemetry-pill {
     width: auto;
-    height: 100%;
+    height: 1;
     content-align: right middle;
     color: $foreground;
 }
 
-/* Main Tabbed Content */
+/* ── Main Tabbed Navigation ── */
 #main-tabs {
     height: 1fr;
 }
@@ -46,12 +195,46 @@ TopBar #telemetry-pill {
     height: 1fr;
 }
 
+Tabs {
+    background: $surface;
+    height: 2;
+    padding: 0 1;
+}
+
+Tab {
+    height: 1;
+    padding: 0 2;
+    color: $foreground 65%;
+    background: transparent;
+}
+
+Tab:hover {
+    color: $foreground;
+    background: $panel 45%;
+}
+
+Tab.-active {
+    color: $primary;
+    background: $background;
+    text-style: bold;
+}
+
+Underline {
+    height: 1;
+    background: $surface;
+}
+
+Underline > .underline--bar {
+    color: $primary;
+    background: $panel 50%;
+}
+
 TabPane {
-    padding: 1 2;
+    padding: 1 2 0 2;
     height: 1fr;
 }
 
-/* Filter Toolbar in Spaces Tab */
+/* ── Filter Toolbar in Spaces Tab ── */
 #filter-bar {
     height: 3;
     layout: horizontal;
@@ -74,38 +257,35 @@ TabPane {
     width: 22;
 }
 
-/* 3-Pane Catalog Layout: Category Rail + Space List + Space Inspector */
+/* ── 3-Pane Studio Catalog Layout (native border-title frames) ── */
 #spaces-split {
     height: 1fr;
     layout: horizontal;
 }
 
 #category-rail-pane {
-    width: 24;
-    min-width: 23;
-    max-width: 26;
+    width: 23;
+    min-width: 22;
+    max-width: 25;
     height: 1fr;
     background: $surface;
     border: round $panel;
+    border-title-color: $accent;
+    border-title-style: bold;
+    border-subtitle-color: $foreground 72%;
     padding: 0;
     margin-right: 1;
 }
 
 #category-rail-pane:focus-within {
     border: round $primary;
-}
-
-.pane-header {
-    height: 1;
-    padding: 0 1;
-    background: $panel 55%;
-    color: $accent;
-    text-style: bold;
+    border-title-color: $primary;
 }
 
 #category-rail {
     height: 1fr;
     background: transparent;
+    padding: 0;
 }
 
 CategoryRailItem {
@@ -119,18 +299,22 @@ CategoryRailItem:hover {
 }
 
 #space-list-pane {
-    width: 34;
-    min-width: 30;
-    max-width: 40;
+    width: 33;
+    min-width: 32;
+    max-width: 38;
     height: 1fr;
     background: $surface;
     border: round $panel;
+    border-title-color: $accent;
+    border-title-style: bold;
+    border-subtitle-color: $foreground 72%;
     padding: 0;
     margin-right: 1;
 }
 
 #space-list-pane:focus-within {
     border: round $primary;
+    border-title-color: $primary;
 }
 
 #space-list {
@@ -141,17 +325,22 @@ CategoryRailItem:hover {
 SpaceListItem {
     height: auto;
     padding: 0 1;
-    border-bottom: solid $panel 50%;
+    border-bottom: solid $panel 35%;
     background: transparent;
 }
 
 SpaceListItem:hover {
-    background: $panel 60%;
+    background: $panel 55%;
 }
 
 ListView > ListItem.--highlight {
-    background: $panel;
-    border-left: thick $primary;
+    background: $panel 95%;
+    border-left: wide $primary;
+}
+
+ListView:focus > ListItem.--highlight {
+    background: $primary 26%;
+    border-left: wide $accent;
 }
 
 #space-detail-pane {
@@ -159,49 +348,75 @@ ListView > ListItem.--highlight {
     height: 1fr;
     background: $surface;
     border: round $panel;
+    border-title-color: $accent;
+    border-title-style: bold;
+    border-subtitle-color: $foreground 72%;
     padding: 1 2;
 }
 
-/* Detail Inspector Elements */
-.detail-hero {
+#space-detail-pane:focus-within {
+    border: round $primary;
+    border-title-color: $primary;
+}
+
+/* ── Space Inspector Elements ── */
+.detail-hero-box {
     height: auto;
+    background: $background 75%;
+    border-left: wide $primary;
+    padding: 1 2;
     margin-bottom: 1;
 }
 
-.detail-actions {
+.detail-hero {
     height: auto;
+}
+
+.detail-actions {
+    height: 1;
     layout: horizontal;
-    margin: 1 0 0 0;
+    margin: 0 0 1 0;
 }
 
 .detail-actions Button {
-    min-width: 9;
-    width: auto;
-    padding: 0 1;
     margin-right: 1;
 }
 
 .detail-utility-bar {
-    height: 3;
+    height: 1;
     layout: horizontal;
     align-vertical: middle;
-    margin: 1 0;
+    margin: 0 0 1 0;
 }
 
 .detail-utility-bar Button {
-    min-width: 10;
-    width: auto;
-    padding: 0 1;
     margin-right: 1;
 }
 
+.detail-profile-bar {
+    height: 3;
+    layout: horizontal;
+    align-vertical: middle;
+    margin: 0 0 1 0;
+}
+
+.detail-profile-label {
+    width: auto;
+    padding-right: 1;
+    color: $accent;
+    text-style: bold;
+}
+
 #select-space-profile {
-    width: 24;
+    width: 32;
 }
 
 .section-card {
-    background: $background 60%;
+    background: $background 65%;
     border: round $panel;
+    border-title-color: $primary;
+    border-title-style: bold;
+    border-subtitle-color: $foreground 72%;
     padding: 1 2;
     margin-bottom: 1;
     height: auto;
@@ -213,7 +428,30 @@ ListView > ListItem.--highlight {
     margin-bottom: 1;
 }
 
-/* Global & Per-Space Settings Layouts */
+.model-row {
+    height: auto;
+    layout: horizontal;
+    align-vertical: middle;
+    padding: 0 0 1 0;
+    border-bottom: solid $panel 35%;
+}
+
+.model-row:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.model-row-info {
+    width: 1fr;
+    height: auto;
+}
+
+.model-row-action {
+    width: auto;
+    padding-left: 2;
+}
+
+/* ── Global & Per-Space Settings Layouts ── */
 #settings-view {
     height: 1fr;
     layout: vertical;
@@ -221,23 +459,22 @@ ListView > ListItem.--highlight {
 
 #settings-scroll {
     height: 1fr;
-    padding: 0 1;
+    padding: 0;
 }
 
 #settings-footer {
     height: 3;
     layout: horizontal;
     align-vertical: middle;
+    background: $surface;
     border-top: solid $panel;
-    padding-top: 0;
-    margin-top: 1;
+    padding: 0 2;
 }
 
 #settings-footer #gs-status {
     width: 1fr;
-    height: 100%;
+    height: 1;
     content-align: left middle;
-    margin-top: 0;
 }
 
 #settings-footer Button {
@@ -254,6 +491,10 @@ ListView > ListItem.--highlight {
     margin-bottom: 1;
 }
 
+.settings-grid-row:last-child {
+    margin-bottom: 0;
+}
+
 .settings-col {
     width: 1fr;
     height: auto;
@@ -268,6 +509,10 @@ ListView > ListItem.--highlight {
     width: 24;
     height: auto;
     margin-right: 2;
+}
+
+.settings-col-narrow Switch {
+    margin-top: 1;
 }
 
 .settings-row {
@@ -288,11 +533,12 @@ ListView > ListItem.--highlight {
 }
 
 .settings-row Button {
+    margin-top: 1;
     margin-right: 1;
 }
 
 .settings-quick-row {
-    height: 3;
+    height: 1;
     layout: horizontal;
     align-vertical: middle;
 }
@@ -300,31 +546,33 @@ ListView > ListItem.--highlight {
 .settings-inline-label {
     width: auto;
     padding-right: 1;
-    color: $foreground 70%;
+    color: $foreground 65%;
 }
 
 .settings-quick-row Button {
     margin-right: 1;
 }
 
-#ss-status, #gs-status {
+#ss-status {
     height: 1;
     margin-top: 1;
 }
 
-/* Running Processes Tab */
+/* ── Running Processes Tab ── */
 #running-split {
     height: 1fr;
     layout: horizontal;
 }
 
 #running-list-pane {
-    width: 36;
+    width: 34;
     height: 1fr;
     background: $surface;
     border: round $panel;
+    border-title-color: $accent;
+    border-title-style: bold;
     margin-right: 1;
-    padding: 1;
+    padding: 0;
 }
 
 #running-console-pane {
@@ -332,22 +580,25 @@ ListView > ListItem.--highlight {
     height: 1fr;
     background: $surface;
     border: round $panel;
+    border-title-color: $accent;
+    border-title-style: bold;
     padding: 1 2;
 }
 
 #running-toolbar {
-    height: auto;
+    height: 1;
     layout: horizontal;
     align-vertical: middle;
     margin-bottom: 1;
 }
 
 #running-toolbar Button {
-    margin-right: 1;
+    margin-left: 1;
 }
 
 #running-url {
     width: 1fr;
+    height: 1;
     content-align: left middle;
     color: $accent;
     text-style: bold;
@@ -360,9 +611,9 @@ ListView > ListItem.--highlight {
     padding: 0 1;
 }
 
-/* Hardware Dashboard Tab */
+/* ── Hardware Dashboard Tab ── */
 #hw-meters-row {
-    height: 9;
+    height: 8;
     layout: horizontal;
     margin-bottom: 1;
 }
@@ -372,12 +623,23 @@ ListView > ListItem.--highlight {
     height: 100%;
     background: $surface;
     border: round $panel;
+    border-title-color: $primary;
+    border-title-style: bold;
+    border-subtitle-color: $accent;
     padding: 1 2;
     margin-right: 1;
 }
 
 .meter-card:last-child {
     margin-right: 0;
+}
+
+.meter-card ProgressBar {
+    width: 1fr;
+}
+
+.meter-card ProgressBar > Bar {
+    width: 1fr;
 }
 
 .meter-card Sparkline {
@@ -395,6 +657,8 @@ ListView > ListItem.--highlight {
     height: 1fr;
     background: $surface;
     border: round $panel;
+    border-title-color: $primary;
+    border-title-style: bold;
     padding: 1 2;
     margin-right: 1;
 }
@@ -404,12 +668,14 @@ ListView > ListItem.--highlight {
     height: 1fr;
     background: $surface;
     border: round $panel;
+    border-title-color: $primary;
+    border-title-style: bold;
     padding: 1 2;
 }
 
-/* Models Vault Tab */
+/* ── Models Vault Tab ── */
 #models-toolbar {
-    height: 3;
+    height: 1;
     layout: horizontal;
     align-vertical: middle;
     margin-bottom: 1;
@@ -417,6 +683,7 @@ ListView > ListItem.--highlight {
 
 #models-summary {
     width: 1fr;
+    height: 1;
     content-align: left middle;
 }
 
@@ -428,30 +695,52 @@ ListView > ListItem.--highlight {
     height: 1fr;
     background: $surface;
     border: round $panel;
+    border-title-color: $primary;
+    border-title-style: bold;
+    border-subtitle-color: $foreground 72%;
 }
 
-/* Modals */
+DataTable > .datatable--header {
+    background: $panel 80%;
+    color: $accent;
+    text-style: bold;
+}
+
+DataTable > .datatable--cursor {
+    background: $primary 30%;
+    color: $foreground;
+    text-style: bold;
+}
+
+/* ── Modals ── */
 ModalScreen {
     align: center middle;
-    background: $background 70%;
+    background: $background 78%;
 }
 
 .modal-dialog {
-    width: 90%;
-    max-width: 120;
-    height: 88%;
-    max-height: 46;
+    width: 88%;
+    max-width: 118;
+    height: 86%;
+    max-height: 44;
     background: $surface;
-    border: heavy $primary;
+    border: round $primary;
+    border-title-color: $primary;
+    border-title-style: bold;
+    border-subtitle-color: $foreground 72%;
     padding: 1 2;
 }
 
 .modal-dialog-compact {
-    width: 78;
+    width: 88;
+    max-width: 92%;
     height: auto;
-    max-height: 38;
+    max-height: 36;
     background: $surface;
-    border: heavy $primary;
+    border: round $primary;
+    border-title-color: $primary;
+    border-title-style: bold;
+    border-subtitle-color: $foreground 72%;
     padding: 1 2;
 }
 
@@ -466,8 +755,10 @@ ModalScreen {
     height: 3;
     layout: horizontal;
     align-horizontal: right;
-    align-vertical: middle;
+    align-vertical: bottom;
+    border-top: solid $panel;
     margin-top: 1;
+    padding-top: 1;
 }
 
 .modal-footer Button {
@@ -497,8 +788,10 @@ ModalScreen {
     width: 44;
     min-width: 34;
     height: 1fr;
-    background: $background 50%;
+    background: $background 60%;
     border: round $panel;
+    border-title-color: $primary;
+    border-title-style: bold;
     padding: 1 2;
     margin-right: 1;
 }
@@ -508,17 +801,20 @@ ModalScreen {
     height: 1fr;
     background: $background;
     border: round $panel;
+    border-title-color: $accent;
+    border-title-style: bold;
     padding: 1 1;
 }
 
 .form-field-label {
     color: $accent;
     text-style: bold;
-    margin-top: 1;
+    margin-top: 0;
+    margin-bottom: 0;
 }
 
 .form-field-help {
-    color: $foreground 65%;
+    color: $foreground 60%;
     margin-bottom: 1;
 }
 
@@ -534,6 +830,7 @@ ModalScreen {
 #chat-input-row {
     height: 3;
     layout: horizontal;
+    align-vertical: middle;
 }
 
 #chat-prompt {
@@ -547,6 +844,22 @@ ModalScreen {
     margin-bottom: 1;
 }
 
+/* ── Sleek Footer Bar ── */
 Footer {
     background: $surface;
+    height: 1;
+}
+
+FooterKey {
+    background: transparent;
+}
+
+FooterKey > .footer-key--key {
+    background: $panel;
+    color: $primary;
+    text-style: bold;
+}
+
+FooterKey > .footer-key--description {
+    color: $foreground 75%;
 }

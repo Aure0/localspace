@@ -1,6 +1,6 @@
 # ✦ LocalSpace Documentation
 
-Welcome to the official documentation for **LocalSpace v0.2.0** — the auto-detecting, zero-error local AI/ML launcher and **55-Space** Local Spaces hub for your terminal.
+Welcome to the official documentation for **LocalSpace v0.2.1** — the auto-detecting, zero-error local AI/ML launcher and **55-Space** Local Spaces hub for your terminal.
 
 > **Living Documentation:** This `docs/` folder is maintained alongside the codebase on every commit and release. See [`CONTRIBUTING.md`](../CONTRIBUTING.md) for the documentation update checklist.
 

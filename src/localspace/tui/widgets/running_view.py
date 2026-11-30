@@ -54,16 +54,29 @@ class RunningView(Horizontal):
         self._selected_id: str | None = None
 
     def compose(self) -> ComposeResult:
-        with Vertical(id="running-list-pane"):
-            yield Static("Active & Recent Spaces", classes="section-title")
-            yield ListView(id="running-list")
-        with Vertical(id="running-console-pane"):
-            with Horizontal(id="running-toolbar"):
-                yield Static("No Space selected — launch any WebUI or LLM server from the Spaces tab.", id="running-url")
-                yield Button("🌐 Open URL", id="btn-open-url", variant="primary", disabled=True)
-                yield Button("■ Stop", id="btn-stop-proc", variant="error", disabled=True)
-                yield Button("Stop All", id="btn-stop-all", variant="default")
-            yield RichLog(id="running-log", highlight=True, markup=False, wrap=True)
+        list_pane = Vertical(ListView(id="running-list"), id="running-list-pane")
+        list_pane.border_title = "Active & Recent Spaces"
+        yield list_pane
+
+        console_pane = Vertical(
+            Horizontal(
+                Static(
+                    "No active Spaces — press 1 to launch a WebUI or server",
+                    id="running-url",
+                ),
+                Button("↗ Open URL", id="btn-open-url", variant="primary", disabled=True),
+                Button("■ Stop", id="btn-stop-proc", variant="error", disabled=True),
+                Button("Stop All", id="btn-stop-all", variant="default"),
+                id="running-toolbar",
+            ),
+            RichLog(id="running-log", highlight=True, markup=False, wrap=True, min_width=1),
+            id="running-console-pane",
+        )
+        console_pane.border_title = "Live Process Console"
+        yield console_pane
+
+    def on_mount(self) -> None:
+        self._render_selected_console()
 
     def refresh_processes(self, select_space_id: str | None = None) -> None:
         if not self.is_mounted:
@@ -87,9 +100,16 @@ class RunningView(Horizontal):
 
         mp = self._supervisor.processes.get(self._selected_id) if self._selected_id else None
         if not mp:
-            url_lbl.update("No active background Spaces. Launch one from the Spaces tab.")
+            url_lbl.update(Text("No active Spaces — press 1 to launch a WebUI or server", style="dim"))
             open_btn.disabled = True
             stop_btn.disabled = True
+            log_widget.clear()
+            log_widget.write(
+                Text(
+                    "Active background Spaces (ComfyUI, llama-server, Open WebUI, etc.) stream live stdout/stderr and clickable URLs here.",
+                    style="dim",
+                )
+            )
             return
 
         status_badge = f"[{mp.status.upper()}]"

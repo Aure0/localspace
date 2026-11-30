@@ -1,4 +1,4 @@
-"""Top brand bar with detected hardware pill and live telemetry summary."""
+"""Sleek top brand bar with detected hardware pill and live telemetry summary."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from localspace.tui.themes import THEME_LABELS
 
 
 class TopBar(Widget):
-    """Persistent top status bar showing brand, hardware summary, and live metrics."""
+    """Persistent slim top status bar showing brand, hardware summary, and live metrics."""
 
     def __init__(self, profile: SystemProfile, theme_name: str = "tokyo-night") -> None:
         super().__init__()
@@ -28,7 +28,7 @@ class TopBar(Widget):
 
     def _brand_text(self) -> Text:
         t = Text()
-        t.append("✦ ", style="bold #7aa2f7")
+        t.append("✦ ", style="bold cyan")
         t.append("LocalSpace", style="bold")
         t.append(f" v{__version__}", style="dim")
         return t
@@ -36,27 +36,34 @@ class TopBar(Widget):
     def _hw_text(self) -> Text:
         t = Text()
         if self._profile.has_cuda:
-            t.append("⚡ ", style="bold green")
+            t.append("◆ ", style="bold green")
         else:
-            t.append("🖥 ", style="bold cyan")
+            t.append("◎ ", style="bold cyan")
         t.append(self._profile.hardware_headline, style="bold")
         return t
 
     def _telemetry_text(self, sample: TelemetrySample, running_count: int) -> Text:
         t = Text()
-        t.append(f"CPU {sample.cpu_pct:4.0f}%", style="cyan")
+        cpu_style = "bold red" if sample.cpu_pct >= 90 else ("bold yellow" if sample.cpu_pct >= 70 else "bold cyan")
+        ram_style = "bold red" if sample.ram_pct >= 88 else ("bold yellow" if sample.ram_pct >= 70 else "bold green")
+        t.append("CPU ", style="dim")
+        t.append(f"{sample.cpu_pct:3.0f}%", style=cpu_style)
         t.append(" │ ", style="dim")
-        t.append(f"RAM {sample.ram_used_gb:.1f}/{sample.ram_total_gb:.0f}G", style="magenta")
+        t.append("RAM ", style="dim")
+        t.append(f"{sample.ram_used_gb:.1f}/{sample.ram_total_gb:.0f}G", style=ram_style)
         if sample.vram_total_gb is not None and sample.vram_used_gb is not None:
+            vram_pct = sample.vram_pct or 0.0
+            vram_style = "bold red" if vram_pct >= 92 else ("bold yellow" if vram_pct >= 75 else "bold green")
             t.append(" │ ", style="dim")
-            t.append(f"VRAM {sample.vram_used_gb:.1f}/{sample.vram_total_gb:.0f}G", style="green")
+            t.append("VRAM ", style="dim")
+            t.append(f"{sample.vram_used_gb:.1f}/{sample.vram_total_gb:.0f}G", style=vram_style)
         t.append(" │ ", style="dim")
         if running_count > 0:
-            t.append(f"▶ {running_count} Active", style="bold green")
+            t.append(f"● {running_count} Active", style="bold green")
         else:
             t.append("○ Idle", style="dim")
         t.append(" │ ", style="dim")
-        t.append(THEME_LABELS.get(self._theme_name, self._theme_name), style="dim italic")
+        t.append(THEME_LABELS.get(self._theme_name, self._theme_name), style="dim")
         return t
 
     def update_profile(self, profile: SystemProfile) -> None:

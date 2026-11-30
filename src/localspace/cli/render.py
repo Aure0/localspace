@@ -16,6 +16,7 @@ from localspace.recipes.schema import Recipe
 from localspace.state import AppConfig, SpaceInstallState, SpaceSettings
 from localspace.system.compat import CompatibilityReport, ComputePlan
 from localspace.system.probe import SystemProfile
+from localspace.tui.themes import CATEGORY_GLYPHS
 
 console = Console()
 
@@ -71,7 +72,7 @@ def render_doctor(profile: SystemProfile, plan: ComputePlan) -> None:
     hw.add_row("ONNX Runtime Pkg", plan.onnxruntime_package)
     hw.add_row("Auto-Selection Note", Text(plan.reason, style="dim"))
 
-    console.print(Panel(hw, title="[bold]⚡ Hardware & Compute Plan[/bold]", border_style="#7aa2f7", box=box.ROUNDED))
+    console.print(Panel(hw, title="[bold]◆ Hardware & Compute Plan[/bold]", border_style="#7aa2f7", box=box.ROUNDED))
 
     tools_tbl = Table(box=box.ROUNDED, border_style="dim", expand=True, title="Toolchain Health")
     tools_tbl.add_column("Tool", style="bold")
@@ -104,7 +105,8 @@ def _add_space_rows(
         st = states[rec.id]
         comp = compats[rec.id]
         ss = config.get_space_settings(rec.id) if config else SpaceSettings()
-        cat_label, cat_icon = CATEGORY_META.get(rec.category, (rec.category, "✦"))
+        cat_label, _ = CATEGORY_META.get(rec.category, (rec.category, "✦"))
+        cat_glyph = CATEGORY_GLYPHS.get(rec.category, "✦")
         cstyle = COMPAT_CLI_COLORS.get(comp.level, "white")
         status_str = {
             "installed": "[bold green]✓ Installed[/bold green]",
@@ -114,12 +116,12 @@ def _add_space_rows(
         modes = ", ".join(rec.launch.modes.keys())
         star = "[bold yellow]★ [/bold yellow]" if rec.id in favs else ""
         gear = " [cyan]⚙[/cyan]" if ss.has_overrides() else ""
-        title_cell = f"{star}{rec.icon} [bold]{rec.name}[/bold]{gear}\n[dim]{rec.tagline}[/dim]"
+        title_cell = f"{star}[bold]{rec.name}[/bold]{gear}\n[dim]{rec.tagline}[/dim]"
         if include_category:
             tbl.add_row(
                 rec.id,
                 title_cell,
-                f"{cat_icon} {cat_label}",
+                f"{cat_glyph} {cat_label}",
                 Text(f"{comp.badge_icon} {comp.badge_label}", style=cstyle),
                 status_str,
                 modes,
@@ -149,9 +151,10 @@ def render_spaces_table(
             items = by_cat.get(cat)
             if not items:
                 continue
-            cat_label, cat_icon = CATEGORY_META.get(cat, (cat.title(), "✦"))
+            cat_label, _ = CATEGORY_META.get(cat, (cat.title(), "✦"))
+            cat_glyph = CATEGORY_GLYPHS.get(cat, "✦")
             tbl = Table(
-                title=f"{cat_icon} {cat_label} ({len(items)})",
+                title=f"{cat_glyph} {cat_label} ({len(items)})",
                 box=box.ROUNDED,
                 border_style="#7aa2f7",
                 header_style="bold cyan",
@@ -191,7 +194,8 @@ def render_space_info(
     plan: ComputePlan,
     config: AppConfig | None = None,
 ) -> None:
-    cat_label, cat_icon = CATEGORY_META.get(recipe.category, (recipe.category, "✦"))
+    cat_label, _ = CATEGORY_META.get(recipe.category, (recipe.category, "✦"))
+    cat_glyph = CATEGORY_GLYPHS.get(recipe.category, "✦")
     ss = config.get_space_settings(recipe.id) if config else SpaceSettings()
     eff = ss.resolve()
 
@@ -199,7 +203,7 @@ def render_space_info(
     grid.add_column(style="bold cyan", width=20)
     grid.add_column()
     grid.add_row("Tagline", recipe.tagline)
-    grid.add_row("Category", f"{cat_icon} {cat_label}  ·  License: {recipe.license}")
+    grid.add_row("Category", f"{cat_glyph} {cat_label}  ·  License: {recipe.license}")
     grid.add_row("Status", state.status.upper() + (f" ({state.backend})" if state.status == "installed" else ""))
     grid.add_row(
         "Compatibility",
@@ -246,7 +250,7 @@ def render_space_info(
     console.print(
         Panel(
             grid,
-            title=f"[bold]{recipe.icon} {recipe.name} ({recipe.id})[/bold]",
+            title=f"[bold]{cat_glyph} {recipe.name} ({recipe.id})[/bold]",
             border_style="#7aa2f7",
             box=box.ROUNDED,
         )

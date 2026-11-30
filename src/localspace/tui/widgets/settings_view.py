@@ -1,4 +1,4 @@
-"""Dedicated Global Settings dashboard tab (Tab 5) for full user control without editing code."""
+"""Dedicated Global Settings dashboard tab (Tab 5) with native border-titled cards and sticky Save bar."""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ class SettingsView(Vertical):
         ]
         torch_opts = [
             ("Auto-Detect Safe CUDA/CPU", "auto"),
-            ("CUDA 12.8 (cu128 — Blackwell/Latest)", "cu128"),
+            ("CUDA 12.8 (cu128 — Blackwell)", "cu128"),
             ("CUDA 12.6 (cu126)", "cu126"),
             ("CUDA 12.4 (cu124)", "cu124"),
             ("CUDA 12.1 (cu121)", "cu121"),
@@ -59,138 +59,190 @@ class SettingsView(Vertical):
         ]
 
         with VerticalScroll(id="settings-scroll"):
-            header = Text()
-            header.append("⚙ Global LocalSpace Settings", style="bold")
-            header.append(f"   ({get_config_file()})", style="dim")
-            header.append(
-                "\nConfigure themes, GPU/CUDA overrides, storage directories, tokens, mirrors, and defaults.",
-                style="dim",
-            )
-            yield Static(header, classes="detail-hero")
-
             # 1. Appearance & Catalog
-            with Vertical(classes="section-card"):
-                yield Static("1. Appearance & Catalog Defaults", classes="section-title")
-                with Horizontal(classes="settings-grid-row"):
-                    with Vertical(classes="settings-col"):
-                        yield Static("Color Theme", classes="form-field-label")
-                        yield Select(
+            card1 = Vertical(
+                Horizontal(
+                    Vertical(
+                        Static("Color Theme", classes="form-field-label"),
+                        Select(
                             theme_opts,
                             value=cfg.theme if cfg.theme in THEME_ORDER else THEME_ORDER[0],
                             allow_blank=False,
                             id="gs-theme",
-                        )
-                    with Vertical(classes="settings-col"):
-                        yield Static("Default Catalog Sort", classes="form-field-label")
-                        yield Select(sort_opts, value=cfg.default_sort, allow_blank=False, id="gs-sort")
-                    with Vertical(classes="settings-col"):
-                        yield Static("Default Fit Filter", classes="form-field-label")
-                        yield Select(fit_opts, value=cfg.default_fit_filter, allow_blank=False, id="gs-fit")
-                    with Vertical(classes="settings-col"):
-                        yield Static("Telemetry Interval (s)", classes="form-field-label")
-                        yield Input(value=str(cfg.telemetry_interval_sec), placeholder="2.0", id="gs-telemetry")
+                        ),
+                        classes="settings-col",
+                    ),
+                    Vertical(
+                        Static("Default Catalog Sort", classes="form-field-label"),
+                        Select(sort_opts, value=cfg.default_sort, allow_blank=False, id="gs-sort"),
+                        classes="settings-col",
+                    ),
+                    Vertical(
+                        Static("Default Fit Filter", classes="form-field-label"),
+                        Select(fit_opts, value=cfg.default_fit_filter, allow_blank=False, id="gs-fit"),
+                        classes="settings-col",
+                    ),
+                    Vertical(
+                        Static("Telemetry Interval (s)", classes="form-field-label"),
+                        Input(value=str(cfg.telemetry_interval_sec), placeholder="2.0", id="gs-telemetry"),
+                        classes="settings-col",
+                    ),
+                    classes="settings-grid-row",
+                ),
+                classes="section-card",
+            )
+            card1.border_title = "1. Appearance & Catalog Defaults"
+            card1.border_subtitle = str(get_config_file())
+            yield card1
 
             # 2. Compute & GPU
-            with Vertical(classes="section-card"):
-                yield Static("2. Compute, GPU & PyTorch Wheel Overrides", classes="section-title")
-                with Horizontal(classes="settings-grid-row"):
-                    with Vertical(classes="settings-col"):
-                        yield Static("PyTorch Wheel Index Override", classes="form-field-label")
-                        yield Select(torch_opts, value=cfg.torch_index_override, allow_blank=False, id="gs-torch-idx")
-                    with Vertical(classes="settings-col"):
-                        yield Static("CUDA_VISIBLE_DEVICES (Multi-GPU)", classes="form-field-label")
-                        yield Input(
+            card2 = Vertical(
+                Horizontal(
+                    Vertical(
+                        Static("PyTorch Wheel Index Override", classes="form-field-label"),
+                        Select(torch_opts, value=cfg.torch_index_override, allow_blank=False, id="gs-torch-idx"),
+                        classes="settings-col",
+                    ),
+                    Vertical(
+                        Static("CUDA_VISIBLE_DEVICES (Multi-GPU)", classes="form-field-label"),
+                        Input(
                             value=cfg.cuda_visible_devices or "",
                             placeholder="Auto (e.g. 0 or 0,1)",
                             id="gs-cuda-devices",
-                        )
-                    with Vertical(classes="settings-col-narrow"):
-                        yield Static("Force CPU Globally", classes="form-field-label")
-                        yield Switch(value=cfg.prefer_cpu, id="gs-prefer-cpu")
+                        ),
+                        classes="settings-col",
+                    ),
+                    Vertical(
+                        Static("Force CPU Globally", classes="form-field-label"),
+                        Switch(value=cfg.prefer_cpu, id="gs-prefer-cpu"),
+                        classes="settings-col-narrow",
+                    ),
+                    classes="settings-grid-row",
+                ),
+                classes="section-card",
+            )
+            card2.border_title = "2. Compute, GPU & PyTorch Wheel Overrides"
+            yield card2
 
             # 3. Launch & Storage
-            with Vertical(classes="section-card"):
-                yield Static("3. Launch Behavior & Storage Directories", classes="section-title")
-                with Horizontal(classes="settings-grid-row"):
-                    with Vertical(classes="settings-col"):
-                        yield Static("Default Bind Host", classes="form-field-label")
-                        yield Input(value=cfg.default_host, placeholder="127.0.0.1 or 0.0.0.0", id="gs-host")
-                    with Vertical(classes="settings-col-narrow"):
-                        yield Static("Auto-Open Browser", classes="form-field-label")
-                        yield Switch(value=cfg.auto_open_browser, id="gs-open-browser")
-                    with Vertical(classes="settings-col-narrow"):
-                        yield Static("Auto-Download Default Model", classes="form-field-label")
-                        yield Switch(value=cfg.auto_download_default_model, id="gs-auto-model")
-
-                with Horizontal(classes="settings-grid-row"):
-                    with Vertical(classes="settings-col"):
-                        yield Static(f"Models Vault Directory Override (active: {get_models_dir()})", classes="form-field-label")
-                        yield Input(
+            card3 = Vertical(
+                Horizontal(
+                    Vertical(
+                        Static("Default Bind Host", classes="form-field-label"),
+                        Input(value=cfg.default_host, placeholder="127.0.0.1 or 0.0.0.0", id="gs-host"),
+                        classes="settings-col",
+                    ),
+                    Vertical(
+                        Static("Auto-Open Browser", classes="form-field-label"),
+                        Switch(value=cfg.auto_open_browser, id="gs-open-browser"),
+                        classes="settings-col-narrow",
+                    ),
+                    Vertical(
+                        Static("Auto-Download Model", classes="form-field-label"),
+                        Switch(value=cfg.auto_download_default_model, id="gs-auto-model"),
+                        classes="settings-col-narrow",
+                    ),
+                    classes="settings-grid-row",
+                ),
+                Horizontal(
+                    Vertical(
+                        Static("Models Vault Directory", classes="form-field-label"),
+                        Input(
                             value=cfg.models_dir_override or "",
-                            placeholder="Leave blank for ~/.localspace/models",
+                            placeholder=f"Default: {get_models_dir()}",
                             id="gs-models-dir",
-                        )
-                    with Vertical(classes="settings-col"):
-                        yield Static(f"Outputs Directory Override (active: {get_outputs_dir()})", classes="form-field-label")
-                        yield Input(
+                        ),
+                        classes="settings-col",
+                    ),
+                    Vertical(
+                        Static("Outputs Directory", classes="form-field-label"),
+                        Input(
                             value=cfg.outputs_dir_override or "",
-                            placeholder="Leave blank for ~/.localspace/outputs",
+                            placeholder=f"Default: {get_outputs_dir()}",
                             id="gs-outputs-dir",
-                        )
+                        ),
+                        classes="settings-col",
+                    ),
+                    classes="settings-grid-row",
+                ),
+                classes="section-card",
+            )
+            card3.border_title = "3. Launch Behavior & Storage Directories"
+            yield card3
 
             # 4. Tokens & Network
-            with Vertical(classes="section-card"):
-                yield Static("4. API Tokens, Mirrors & Proxy", classes="section-title")
-                with Horizontal(classes="settings-grid-row"):
-                    with Vertical(classes="settings-col"):
-                        yield Static("HuggingFace Token (HF_TOKEN — gated models)", classes="form-field-label")
-                        yield Input(
+            card4 = Vertical(
+                Horizontal(
+                    Vertical(
+                        Static("HuggingFace Token (HF_TOKEN)", classes="form-field-label"),
+                        Input(
                             value=cfg.huggingface_token or "",
                             placeholder="hf_...",
                             password=True,
                             id="gs-hf-token",
-                        )
-                    with Vertical(classes="settings-col"):
-                        yield Static("GitHub Token (GITHUB_TOKEN — higher API limits)", classes="form-field-label")
-                        yield Input(
+                        ),
+                        classes="settings-col",
+                    ),
+                    Vertical(
+                        Static("GitHub Token (GITHUB_TOKEN)", classes="form-field-label"),
+                        Input(
                             value=cfg.github_token or "",
                             placeholder="ghp_...",
                             password=True,
                             id="gs-gh-token",
-                        )
-                with Horizontal(classes="settings-grid-row"):
-                    with Vertical(classes="settings-col"):
-                        yield Static("HuggingFace Mirror Endpoint (HF_ENDPOINT)", classes="form-field-label")
-                        yield Input(
+                        ),
+                        classes="settings-col",
+                    ),
+                    classes="settings-grid-row",
+                ),
+                Horizontal(
+                    Vertical(
+                        Static("HuggingFace Mirror (HF_ENDPOINT)", classes="form-field-label"),
+                        Input(
                             value=cfg.hf_endpoint or "",
-                            placeholder="Default: https://huggingface.co (e.g. https://hf-mirror.com)",
+                            placeholder="Default: https://huggingface.co",
                             id="gs-hf-endpoint",
-                        )
-                    with Vertical(classes="settings-col"):
-                        yield Static("HTTP / HTTPS Proxy", classes="form-field-label")
-                        yield Input(
+                        ),
+                        classes="settings-col",
+                    ),
+                    Vertical(
+                        Static("HTTP / HTTPS Proxy", classes="form-field-label"),
+                        Input(
                             value=cfg.http_proxy or "",
                             placeholder="e.g. http://127.0.0.1:7890",
                             id="gs-proxy",
-                        )
+                        ),
+                        classes="settings-col",
+                    ),
+                    classes="settings-grid-row",
+                ),
+                classes="section-card",
+            )
+            card4.border_title = "4. API Tokens, Mirrors & Network"
+            yield card4
 
             # 5. Backup & Restore
-            with Vertical(classes="section-card"):
-                yield Static("5. Backup & Restore JSON", classes="section-title")
-                with Horizontal(classes="settings-row"):
-                    yield Input(
+            card5 = Vertical(
+                Horizontal(
+                    Input(
                         value=str(Path.home() / "localspace-settings-backup.json"),
                         placeholder="/path/to/settings.json",
                         id="gs-backup-path",
-                    )
-                    yield Button("⬆ Export JSON", id="btn-gs-export", variant="default")
-                    yield Button("⬇ Import JSON", id="btn-gs-import", variant="default")
+                    ),
+                    Button("⬆ Export JSON", id="btn-gs-export", variant="default"),
+                    Button("⬇ Import JSON", id="btn-gs-import", variant="default"),
+                    classes="settings-row",
+                ),
+                classes="section-card",
+            )
+            card5.border_title = "5. Portable Backup & Restore"
+            yield card5
 
-        # Always-visible sticky Save/Reset bar
+        # Always-visible sticky Save/Reset footer
         with Horizontal(id="settings-footer"):
-            yield Static("", id="gs-status")
-            yield Button("↺ Reset Global Defaults", id="btn-gs-reset", variant="error")
-            yield Button("✓ Save & Apply Global Settings", id="btn-gs-save", variant="success")
+            yield Static(Text("Changes persist atomically to config.json", style="dim"), id="gs-status")
+            yield Button("↺ Reset Defaults", id="btn-gs-reset", variant="error")
+            yield Button("✓ Save & Apply Settings", id="btn-gs-save", variant="success")
 
     def sync_from_config(self, config: AppConfig) -> None:
         """Keep widget inputs in sync when settings change elsewhere (e.g. theme cycle)."""
