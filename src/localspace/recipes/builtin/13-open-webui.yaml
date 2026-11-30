@@ -1,0 +1,58 @@
+id: open-webui
+name: "Open WebUI"
+tagline: "Modern ChatGPT-style self-hosted AI dashboard for local OpenAI & llama.cpp backends"
+description: |
+  Feature-packed, polished web interface supporting document RAG, markdown/code rendering,
+  artifacts, multi-model conversations, prompt library, and voice I/O. Automatically wired
+  to your local llama.cpp or KoboldCpp OpenAI endpoint (default http://127.0.0.1:8080/v1)
+  — customizable anytime in Space Settings.
+category: llm
+icon: "🌐"
+tags: ["llm", "webui", "chatgpt", "rag", "openai-api", "frontend"]
+homepage: "https://openwebui.com"
+repo_url: "https://github.com/open-webui/open-webui"
+license: "MIT"
+
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 0
+  min_ram_gb: 4
+  disk_gb: 2
+  cpu_supported: true
+  cpu_fast: true
+  platforms: ["linux", "windows"]
+  system_tools: ["uv"]
+
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: false
+  extra_packages: ["open-webui"]
+  verify_command: ["{python}", "-c", "import open_webui; print('Open WebUI ready')"]
+  post_install_notes: "Start llama-cpp or koboldcpp first, or configure OPENAI_API_BASE_URL in Space Settings."
+
+models: []
+
+launch:
+  default_mode: webui
+  env:
+    OPENAI_API_BASE_URL: "http://127.0.0.1:8080/v1"
+    OPENAI_API_KEY: "localspace"
+    ENABLE_OLLAMA_API: "False"
+    ANONYMIZED_TELEMETRY: "False"
+  tier_args:
+    cpu: []
+    low: []
+    medium: []
+    high: []
+    ultra: []
+  modes:
+    webui:
+      kind: webui
+      label: "Launch Open WebUI"
+      description: "Start Open WebUI locally in your browser."
+      command: ["{python}", "-m", "open_webui.main", "serve", "--host", "{host}", "--port", "{port}"]
+      working_dir: space
+      default_port: 3000
+      ready_pattern: "Uvicorn running on|Application startup complete|0\\.0\\.0\\.0|127\\.0\\.0\\.1"
+      health_path: "/"

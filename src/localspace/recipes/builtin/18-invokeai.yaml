@@ -1,0 +1,55 @@
+id: invokeai
+name: "InvokeAI Studio"
+tagline: "Pro-grade Unified Canvas, layer-based inpainting, outpainting & node workflows"
+description: |
+  Artist-first creative AI studio featuring a Photoshop-style infinite canvas, regional
+  prompting, ControlNet, IP-Adapter, LoRA manager, and visual node workflows. Installed
+  cleanly as a self-contained Python package with zero external installers.
+category: image
+icon: "🖌"
+tags: ["image", "invokeai", "canvas", "inpainting", "flux", "sdxl"]
+homepage: "https://invoke.ai"
+repo_url: "https://github.com/invoke-ai/InvokeAI"
+license: "Apache-2.0"
+
+requirements:
+  min_vram_gb: 6
+  recommended_vram_gb: 12
+  min_ram_gb: 12
+  disk_gb: 10
+  cpu_supported: true
+  cpu_fast: false
+  platforms: ["linux", "windows"]
+  system_tools: ["uv"]
+
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages: ["torch", "torchvision"]
+  extra_packages: ["invokeai"]
+  verify_command: ["{python}", "-c", "import invokeai; print('InvokeAI ready')"]
+  post_install_notes: "Use InvokeAI's built-in Model Manager tab to install SDXL or FLUX starter packs."
+
+models: []
+
+launch:
+  default_mode: webui
+  env:
+    INVOKEAI_ROOT: "{models_dir}/invokeai"
+  tier_args:
+    cpu: []
+    low: []
+    medium: []
+    high: []
+    ultra: []
+  modes:
+    webui:
+      kind: webui
+      label: "Launch InvokeAI Canvas"
+      description: "Start InvokeAI's local creative studio web server."
+      command: ["{python}", "-m", "invokeai.app.run_app", "--host", "{host}", "--port", "{port}"]
+      working_dir: space
+      default_port: 9090
+      ready_pattern: "Uvicorn running on|InvokeAI running|9090|127\\.0\\.0\\.1"
+      health_path: "/"

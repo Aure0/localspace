@@ -111,7 +111,40 @@ def get_venv_bin_dir(venv_dir: Path) -> Path:
     return venv_dir / "bin"
 
 
+_PATH_OVERRIDE_CACHE: tuple[str, int, str | None, str | None] | None = None
+
+
+def _read_config_dir_overrides() -> tuple[str | None, str | None]:
+    """Read models_dir_override & outputs_dir_override from config.json with mtime caching."""
+    global _PATH_OVERRIDE_CACHE
+    cfg_path = get_config_file()
+    key = str(cfg_path)
+    try:
+        mtime = cfg_path.stat().st_mtime_ns
+    except OSError:
+        _PATH_OVERRIDE_CACHE = None
+        return None, None
+    if _PATH_OVERRIDE_CACHE is not None and _PATH_OVERRIDE_CACHE[0] == key and _PATH_OVERRIDE_CACHE[1] == mtime:
+        return _PATH_OVERRIDE_CACHE[2], _PATH_OVERRIDE_CACHE[3]
+    try:
+        import json
+
+        data = json.loads(cfg_path.read_text(encoding="utf-8"))
+        m_ov = data.get("models_dir_override") or None
+        o_ov = data.get("outputs_dir_override") or None
+        _PATH_OVERRIDE_CACHE = (key, mtime, m_ov, o_ov)
+        return m_ov, o_ov
+    except Exception:
+        return None, None
+
+
 def get_models_dir() -> Path:
+    env_dir = os.environ.get("LOCALSPACE_MODELS_DIR")
+    if env_dir:
+        return Path(env_dir).expanduser().resolve()
+    models_ov, _ = _read_config_dir_overrides()
+    if models_ov:
+        return Path(models_ov).expanduser().resolve()
     return get_home() / "models"
 
 
@@ -123,8 +156,15 @@ def get_torch_cache_dir() -> Path:
     return get_models_dir() / "torch"
 
 
-def get_outputs_dir(space_id: str | None = None) -> Path:
-    base = get_home() / "outputs"
+def get_outputs_dir(space_id: str | None = None, override_dir: str | None = None) -> Path:
+    if override_dir:
+        return Path(override_dir).expanduser().resolve()
+    env_dir = os.environ.get("LOCALSPACE_OUTPUTS_DIR")
+    if env_dir:
+        base = Path(env_dir).expanduser().resolve()
+    else:
+        _, outputs_ov = _read_config_dir_overrides()
+        base = Path(outputs_ov).expanduser().resolve() if outputs_ov else (get_home() / "outputs")
     return base / validate_space_id(space_id) if space_id else base
 
 

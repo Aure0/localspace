@@ -1,0 +1,69 @@
+id: stable-fast-3d
+name: "Stable Fast 3D (SF3D)"
+tagline: "Stability AI's sub-second single-image to UV-unwrapped PBR 3D mesh generator"
+description: |
+  The next-generation successor to TripoSR from Stability AI. Generates clean 3D `.glb`
+  assets in ~0.5 seconds with fast UV unwrapping, material estimation (roughness/metallic),
+  and automatic illumination delighting.
+category: 3d
+icon: "🚀"
+tags: ["3d", "sf3d", "stability-ai", "pbr", "glb", "image-to-3d"]
+homepage: "https://stablefast3d.github.io"
+repo_url: "https://github.com/Stability-AI/stable-fast-3d"
+license: "Stability AI Community"
+
+requirements:
+  min_vram_gb: 6
+  recommended_vram_gb: 8
+  min_ram_gb: 12
+  disk_gb: 5
+  cpu_supported: false
+  cpu_fast: false
+  platforms: ["linux", "windows"]
+  system_tools: ["uv", "git"]
+
+install:
+  strategy: python_git
+  python_version: "3.11"
+  git_repo: "https://github.com/Stability-AI/stable-fast-3d.git"
+  torch_required: true
+  torch_packages: ["torch", "torchvision"]
+  requirements_files: ["requirements.txt", "requirements-demo.txt"]
+  skip_packages: ["torch", "torchvision", "torchaudio", "texture_baker", "uv_unwrapper"]
+  extra_packages: ["trimesh", "rembg", "onnxruntime", "gradio>=4.44.0", "huggingface-hub"]
+  verify_command: ["{python}", "-c", "import torch, trimesh; print('SF3D base env ready')"]
+  post_install_notes: "Requires a HuggingFace token in Settings after accepting stabilityai/stable-fast-3d license."
+
+models: []
+
+launch:
+  default_mode: terminal
+  tier_args:
+    cpu: []
+    low: ["--remesh_option", "none"]
+    medium: ["--remesh_option", "triangle"]
+    high: ["--remesh_option", "triangle"]
+    ultra: ["--remesh_option", "quad"]
+  modes:
+    terminal:
+      kind: native_runner
+      label: "Image to 3D GLB"
+      description: "Convert a single object image into a textured 3D GLB mesh."
+      command: ["{python}", "{repo}/run.py", "--output-dir", "{output_dir}", "{tier_args}"]
+      working_dir: repo
+      output_type: mesh
+      inputs:
+        - name: input_image
+          label: "Object Image Path"
+          type: file
+          required: true
+          placeholder: "/path/to/object.png"
+    webui:
+      kind: webui
+      label: "Launch SF3D WebUI"
+      description: "Launch Stable Fast 3D's Gradio WebUI."
+      command: ["{python}", "{repo}/gradio_app.py", "--port", "{port}"]
+      working_dir: repo
+      default_port: 7879
+      ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
+      health_path: "/"

@@ -1,0 +1,64 @@
+id: codeformer-restore
+name: "Face Restore Studio (GFPGAN)"
+tagline: "Restore blurry, noisy, or vintage portraits with crisp AI facial enhancement"
+description: |
+  Brings damaged, low-resolution, or AI-distorted portrait photos back to razor-sharp
+  clarity using GFPGAN v1.4 facial restoration (with automatic Spandrel fallback so it
+  never breaks on modern PyTorch/Python). Previews restored portraits right in the terminal!
+category: vision
+icon: "🪄"
+tags: ["vision", "face-restore", "gfpgan", "portrait", "enhancement", "photo"]
+homepage: "https://github.com/TencentARC/GFPGAN"
+repo_url: "https://github.com/TencentARC/GFPGAN"
+license: "Apache-2.0"
+
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 4
+  min_ram_gb: 4
+  disk_gb: 2
+  cpu_supported: true
+  cpu_fast: true
+  platforms: ["linux", "windows"]
+  system_tools: ["uv"]
+
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages: ["torch", "torchvision"]
+  extra_packages: ["spandrel>=0.4.0", "opencv-python-headless>=4.10.0", "pillow>=10.4.0", "numpy>=1.26.0", "huggingface-hub>=0.26.0"]
+  bundled_runner: "vision_tasks_runner.py"
+  verify_command: ["{python}", "-c", "import torch, spandrel, cv2; print('Face Restore Studio ready')"]
+
+models: []
+
+launch:
+  default_mode: terminal
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    terminal:
+      kind: native_runner
+      label: "Restore Portrait"
+      description: "Enhance and sharpen a portrait image with inline TrueColor preview."
+      command: ["{python}", "{runner}", "--task", "restore", "--output-dir", "{output_dir}", "{tier_args}"]
+      working_dir: space
+      output_type: image
+      inputs:
+        - name: input_file
+          label: "Portrait Image Path"
+          type: file
+          required: true
+          placeholder: "/path/to/portrait.jpg"
+          flag: "--input"
+        - name: upscale
+          label: "Upscale Factor"
+          type: select
+          default: "2"
+          options: ["1", "2", "4"]
+          flag: "--upscale"

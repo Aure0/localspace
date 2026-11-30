@@ -8,7 +8,17 @@ from pydantic import BaseModel, Field, field_validator
 
 from localspace.paths import validate_space_id
 
-CategoryType = Literal["llm", "image", "video", "speech", "audio", "3d", "vision"]
+CategoryType = Literal[
+    "llm",
+    "image",
+    "vision",
+    "video",
+    "speech",
+    "audio",
+    "3d",
+    "ocr",
+    "agents",
+]
 
 
 class RequirementsSpec(BaseModel):
@@ -37,12 +47,14 @@ class PatchRule(BaseModel):
 
 
 class GitHubReleaseSpec(BaseModel):
-    """Prebuilt native binary release installation (e.g., ggml-org/llama.cpp)."""
+    """Prebuilt native binary release installation (archives like llama.cpp or single binaries like koboldcpp)."""
 
     repo: str
     release_tag_regex: str = r".*"
     binary_name: str
     supports_cuda_runtime: bool = True
+    single_binary: bool = False
+    asset_patterns: dict[str, str] = Field(default_factory=dict)
 
 
 class InstallSpec(BaseModel):

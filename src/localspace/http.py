@@ -25,9 +25,25 @@ def default_headers(extra: dict[str, str] | None = None) -> dict[str, str]:
     return headers
 
 
+def _configured_http_proxy() -> str | None:
+    try:
+        from localspace.state import load_config
+
+        return load_config().http_proxy
+    except Exception:
+        return None
+
+
 def github_headers() -> dict[str, str]:
     headers = default_headers({"Accept": "application/vnd.github+json"})
     tok = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if not tok:
+        try:
+            from localspace.state import load_config
+
+            tok = load_config().github_token
+        except Exception:
+            tok = None
     if tok:
         headers["Authorization"] = f"Bearer {tok}"
     return headers
@@ -37,11 +53,11 @@ def _friendly_http_error(resp: httpx.Response, url: str) -> RuntimeError:
     code = resp.status_code
     if code == 403 and "api.github.com" in url and resp.headers.get("x-ratelimit-remaining") == "0":
         return RuntimeError(
-            "GitHub API rate limit exceeded (403). Export a free GITHUB_TOKEN environment variable and retry."
+            "GitHub API rate limit exceeded (403). Set GitHub Token in Settings or export GITHUB_TOKEN and retry."
         )
     if code == 401 and "huggingface.co" in url:
         return RuntimeError(
-            "HuggingFace authentication required (401). Export HF_TOKEN or set huggingface_token in ~/.localspace/config.json."
+            "HuggingFace authentication required (401). Set HuggingFace Token in Settings or export HF_TOKEN."
         )
     return RuntimeError(f"HTTP {code} fetching {url}")
 
@@ -55,9 +71,10 @@ def get_json_with_retry(
     """Fetch JSON with automatic exponential backoff on transient errors."""
     last_exc: Exception | None = None
     hdrs = default_headers(headers)
+    proxy = _configured_http_proxy()
     for attempt in range(retries):
         try:
-            resp = httpx.get(url, headers=hdrs, follow_redirects=True, timeout=timeout)
+            resp = httpx.get(url, headers=hdrs, follow_redirects=True, timeout=timeout, proxy=proxy)
             if resp.status_code in RETRYABLE_STATUS_CODES and attempt + 1 < retries:
                 time.sleep(1.0 * (2**attempt))
                 continue
@@ -82,9 +99,12 @@ def get_text_with_retry(
 ) -> str:
     """Fetch bounded UTF-8 text (e.g. remote YAML recipe) with retries."""
     hdrs = default_headers(headers)
+    proxy = _configured_http_proxy()
     for attempt in range(retries):
         try:
-            with httpx.stream("GET", url, headers=hdrs, follow_redirects=True, timeout=timeout) as resp:
+            with httpx.stream(
+                "GET", url, headers=hdrs, follow_redirects=True, timeout=timeout, proxy=proxy
+            ) as resp:
                 if resp.status_code in RETRYABLE_STATUS_CODES and attempt + 1 < retries:
                     time.sleep(1.0 * (2**attempt))
                     continue
@@ -118,6 +138,7 @@ def download_resumable(
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_name(dest.name + ".part")
     base_headers = default_headers(headers)
+    proxy = _configured_http_proxy()
 
     for attempt in range(retries):
         existing = part.stat().st_size if part.exists() else 0
@@ -126,7 +147,9 @@ def download_resumable(
             req_headers["Range"] = f"bytes={existing}-"
 
         try:
-            with httpx.stream("GET", url, headers=req_headers, follow_redirects=True, timeout=timeout) as resp:
+            with httpx.stream(
+                "GET", url, headers=req_headers, follow_redirects=True, timeout=timeout, proxy=proxy
+            ) as resp:
                 if resp.status_code == 416:
                     # Partial file already equals full remote size
                     if existing > 0:

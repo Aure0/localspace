@@ -97,14 +97,22 @@ def resolve_launch_command(
     port: int | None = None,
     model_path: Path | None = None,
     input_values: dict[str, Any] | None = None,
+    profile_name: str | None = None,
+    extra_args: list[str] | None = None,
+    extra_env: dict[str, str] | None = None,
 ) -> tuple[list[str], Path, dict[str, str]]:
-    """Expand recipe launch template variables and dynamic input flags into an executable command."""
+    """Expand recipe launch template variables, user settings, profiles, and dynamic input flags."""
     ensure_base_dirs()
+    from localspace.state import load_config
+
+    cfg = load_config()
+    eff = cfg.get_space_settings(recipe.id).resolve(profile_name=profile_name)
+
     state = load_space_state(recipe.id)
     space_dir = get_space_dir(recipe.id)
     repo_dir = get_space_repo_dir(recipe.id)
     venv_dir = get_space_venv_dir(recipe.id)
-    output_dir = get_outputs_dir(recipe.id)
+    output_dir = get_outputs_dir(recipe.id, override_dir=eff.output_dir_override)
     output_dir.mkdir(parents=True, exist_ok=True)
 
     python_exe = str(get_venv_python(venv_dir))
@@ -113,13 +121,16 @@ def resolve_launch_command(
     if recipe.install.bundled_runner:
         runner_path = str(get_space_runners_dir(recipe.id) / recipe.install.bundled_runner)
 
+    effective_host = eff.host or host or cfg.default_host
+    effective_port = port if port is not None else (eff.port or mode.default_port or 7860)
+
     repl = {
         "{python}": python_exe,
         "{binary}": binary_exe,
         "{repo}": str(repo_dir),
         "{runner}": runner_path,
-        "{host}": host,
-        "{port}": str(port or mode.default_port or 7860),
+        "{host}": effective_host,
+        "{port}": str(effective_port),
         "{model_path}": str(model_path) if model_path else "",
         "{models_dir}": str(get_models_dir()),
         "{output_dir}": str(output_dir),
@@ -153,6 +164,12 @@ def resolve_launch_command(
                 else:
                     cmd.append(sval)
 
+    # Layer user Per-Space & LaunchProfile extra CLI arguments
+    if eff.extra_args:
+        cmd.extend(eff.extra_args)
+    if extra_args:
+        cmd.extend(extra_args)
+
     if mode.working_dir == "repo" and repo_dir.exists():
         cwd = repo_dir
     elif mode.working_dir == "outputs":
@@ -161,9 +178,20 @@ def resolve_launch_command(
         cwd = space_dir
     cwd.mkdir(parents=True, exist_ok=True)
 
+    # Merge env: Global Settings -> Recipe Env -> Per-Space & Profile Env -> explicit extra_env
+    merged_env = cfg.global_env_overrides()
+    for ek, ev in recipe.launch.env.items():
+        expanded_val = ev
+        for k, v in repl.items():
+            expanded_val = expanded_val.replace(k, v)
+        merged_env[ek] = expanded_val
+    merged_env.update(eff.env)
+    if extra_env:
+        merged_env.update(extra_env)
+
     extra_bins = [Path(binary_exe).parent] if binary_exe else []
     env = build_managed_env(
-        extra=recipe.launch.env,
+        extra=merged_env,
         venv_dir=venv_dir if venv_dir.exists() else None,
         extra_bin_dirs=extra_bins,
     )
@@ -243,28 +271,42 @@ class ProcessSupervisor:
         recipe: Recipe,
         mode_key: str,
         compat: CompatibilityReport,
-        host: str = "127.0.0.1",
+        host: str | None = None,
         preferred_port: int | None = None,
         model_path: Path | None = None,
+        profile_name: str | None = None,
     ) -> ManagedProcess:
         async with self._lock_for(recipe.id):
             if self.is_running(recipe.id):
                 return self.processes[recipe.id]
 
+            from localspace.state import load_config
+
+            cfg = load_config()
+            eff = cfg.get_space_settings(recipe.id).resolve(profile_name=profile_name)
+            effective_host = host or eff.host or cfg.default_host
+            effective_pref_port = preferred_port if preferred_port is not None else eff.port
+            should_open_browser = (
+                eff.auto_open_browser
+                if eff.auto_open_browser is not None
+                else cfg.auto_open_browser
+            )
+
             mode = recipe.launch.modes[mode_key]
             port: int | None = None
             url: str | None = None
-            if mode.default_port is not None or preferred_port is not None:
-                port = find_free_port(preferred_port or mode.default_port or 7860, host=host)
-                url = f"http://{host}:{port}"
+            if mode.default_port is not None or effective_pref_port is not None:
+                port = find_free_port(effective_pref_port or mode.default_port or 7860, host=effective_host)
+                url = f"http://{effective_host}:{port}"
 
             cmd, cwd, env = resolve_launch_command(
                 recipe=recipe,
                 mode=mode,
                 compat=compat,
-                host=host,
+                host=effective_host,
                 port=port,
                 model_path=model_path,
+                profile_name=profile_name,
             )
 
             ensure_base_dirs()
@@ -291,22 +333,43 @@ class ProcessSupervisor:
                 mode_key=mode_key,
                 command=cmd,
                 cwd=cwd,
-                host=host,
+                host=effective_host,
                 port=port,
                 url=url,
                 log_path=log_path,
                 process=proc,
             )
-            mp.logs.append(f"[LocalSpace] Launching: {' '.join(cmd)}")
+            prof_note = f" [profile: {eff.profile_name}]" if eff.profile_name else ""
+            mp.logs.append(f"[LocalSpace] Launching{prof_note}: {' '.join(cmd)}")
             self.processes[recipe.id] = mp
 
             ready_re = re.compile(mode.ready_pattern, re.IGNORECASE) if mode.ready_pattern else None
-            mp._reader_task = asyncio.create_task(self._read_stream(mp, ready_re))
+            mp._reader_task = asyncio.create_task(
+                self._read_stream(mp, ready_re, auto_open_browser=should_open_browser)
+            )
             if url:
-                mp._health_task = asyncio.create_task(self._probe_health(mp, mode.health_path))
+                mp._health_task = asyncio.create_task(
+                    self._probe_health(mp, mode.health_path, auto_open_browser=should_open_browser)
+                )
             return mp
 
-    async def _read_stream(self, mp: ManagedProcess, ready_re: re.Pattern[str] | None) -> None:
+    def _mark_ready(self, mp: ManagedProcess, auto_open_browser: bool) -> None:
+        if mp.status != "starting":
+            return
+        mp.status = "running"
+        self._emit(mp.space_id, f"[LocalSpace] Ready{f' at {mp.url}' if mp.url else ''}")
+        if auto_open_browser and mp.url:
+            import webbrowser
+
+            with contextlib.suppress(Exception):
+                webbrowser.open(mp.url)
+
+    async def _read_stream(
+        self,
+        mp: ManagedProcess,
+        ready_re: re.Pattern[str] | None,
+        auto_open_browser: bool = False,
+    ) -> None:
         assert mp.process and mp.process.stdout
         log_fh = mp.log_path.open("w", encoding="utf-8") if mp.log_path else None
         try:
@@ -320,8 +383,7 @@ class ProcessSupervisor:
                     log_fh.write(line + "\n")
                     log_fh.flush()
                 if mp.status == "starting" and ready_re and ready_re.search(line):
-                    mp.status = "running"
-                    self._emit(mp.space_id, f"[LocalSpace] Ready{f' at {mp.url}' if mp.url else ''}")
+                    self._mark_ready(mp, auto_open_browser)
                 self._emit(mp.space_id, line)
         except asyncio.CancelledError:
             pass
@@ -337,7 +399,9 @@ class ProcessSupervisor:
                 mp.status = "stopped" if rc == 0 else "error"
             self._emit(mp.space_id, f"[LocalSpace] Process exited with code {rc}")
 
-    async def _probe_health(self, mp: ManagedProcess, health_path: str) -> None:
+    async def _probe_health(
+        self, mp: ManagedProcess, health_path: str, auto_open_browser: bool = False
+    ) -> None:
         if not mp.url:
             return
         probe_url = mp.url.rstrip("/") + "/" + health_path.lstrip("/")
@@ -349,8 +413,7 @@ class ProcessSupervisor:
                     try:
                         resp = await client.get(probe_url)
                         if resp.status_code < 500:
-                            mp.status = "running"
-                            self._emit(mp.space_id, f"[LocalSpace] Ready at {mp.url}")
+                            self._mark_ready(mp, auto_open_browser)
                             return
                     except Exception:
                         pass

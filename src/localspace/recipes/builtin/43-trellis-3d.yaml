@@ -1,0 +1,59 @@
+id: trellis-3d
+name: "Microsoft TRELLIS 3D"
+tagline: "Structured 3D latents turning single images into GLB meshes & 3D Gaussian Splats"
+description: |
+  Microsoft Research's breakthrough 3D foundation model that generates unified Structured
+  Latents exportable as textured GLB meshes, Radiance Fields, or 3D Gaussian Splats via
+  an interactive Gradio WebUI.
+category: 3d
+icon: "💠"
+tags: ["3d", "trellis", "gaussian-splat", "glb", "microsoft", "image-to-3d"]
+homepage: "https://trellis3d.github.io"
+repo_url: "https://github.com/microsoft/TRELLIS"
+license: "MIT"
+
+requirements:
+  min_vram_gb: 12
+  recommended_vram_gb: 16
+  min_ram_gb: 16
+  disk_gb: 12
+  cpu_supported: false
+  cpu_fast: false
+  platforms: ["linux", "windows"]
+  system_tools: ["uv", "git"]
+
+install:
+  strategy: python_git
+  python_version: "3.11"
+  git_repo: "https://github.com/microsoft/TRELLIS.git"
+  torch_required: true
+  torch_packages: ["torch", "torchvision"]
+  extra_packages: ["pillow", "imageio", "imageio-ffmpeg", "tqdm", "easydict", "opencv-python-headless", "scipy", "ninja", "rembg", "onnxruntime", "trimesh", "xatlas", "pyvista", "pymeshfix", "igraph", "transformers", "gradio>=4.44.0", "huggingface-hub"]
+  verify_command: ["{python}", "-c", "import torch, trimesh, gradio; print('TRELLIS base env ready')"]
+  post_install_notes: "Uses ATTN_BACKEND=sdpa and SPCONV_ALGO=native for maximum compatibility without custom CUDA compilation."
+
+models: []
+
+launch:
+  default_mode: webui
+  env:
+    ATTN_BACKEND: "sdpa"
+    SPCONV_ALGO: "native"
+    GRADIO_SERVER_NAME: "{host}"
+    GRADIO_SERVER_PORT: "{port}"
+  tier_args:
+    cpu: []
+    low: []
+    medium: []
+    high: []
+    ultra: []
+  modes:
+    webui:
+      kind: webui
+      label: "Launch TRELLIS WebUI"
+      description: "Launch Microsoft TRELLIS 3D generation Gradio interface."
+      command: ["{python}", "{repo}/app.py"]
+      working_dir: repo
+      default_port: 7877
+      ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
+      health_path: "/"

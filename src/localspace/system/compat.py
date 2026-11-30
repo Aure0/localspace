@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -89,12 +89,25 @@ def _select_cuda_tag(cuda_ver: tuple[int, int], legacy_arch: bool) -> str | None
     return None
 
 
-def resolve_compute_plan(profile: SystemProfile, force_cpu: bool = False) -> ComputePlan:
+def resolve_compute_plan(
+    profile: SystemProfile,
+    force_cpu: bool = False,
+    torch_index_override: str = "auto",
+    vram_tier_override: str = "auto",
+) -> ComputePlan:
     """Select the exact safest PyTorch CUDA wheel index, ONNX package, and VRAM tier."""
+    if torch_index_override == "cpu":
+        force_cpu = True
+
     if force_cpu or not profile.has_cuda or profile.primary_gpu is None:
+        tier: VramTier = (
+            vram_tier_override  # type: ignore[assignment]
+            if vram_tier_override in ("cpu", "low", "medium", "high", "ultra")
+            else "cpu"
+        )
         return ComputePlan(
             backend="cpu",
-            vram_tier="cpu",
+            vram_tier=tier,
             torch_index_tag="cpu",
             torch_index_url="https://download.pytorch.org/whl/cpu",
             onnxruntime_package="onnxruntime",
@@ -109,10 +122,17 @@ def resolve_compute_plan(profile: SystemProfile, force_cpu: bool = False) -> Com
     cuda_ver = _parse_ver(profile.cuda_driver_version or gpu.cuda_max_version)
     comp_cap = gpu.compute_cap_tuple
     vram = gpu.vram_total_gb
-    tier = _vram_to_tier(vram)
+    tier = (
+        vram_tier_override  # type: ignore[assignment]
+        if vram_tier_override in ("cpu", "low", "medium", "high", "ultra")
+        else _vram_to_tier(vram)
+    )
 
     warning: str | None = None
-    if cuda_ver is None:
+    if torch_index_override != "auto" and torch_index_override.startswith("cu"):
+        tag = torch_index_override
+        note = f"User Settings pinned PyTorch CUDA index to {tag} for {gpu.name}."
+    elif cuda_ver is None:
         tag = "cu126"
         note = "Driver CUDA version unreadable; defaulting to stable cu126."
     else:
@@ -152,6 +172,29 @@ def resolve_compute_plan(profile: SystemProfile, force_cpu: bool = False) -> Com
         vram_gb=vram,
         reason=note,
         warning=warning,
+    )
+
+
+def resolve_space_compute_plan(
+    profile: SystemProfile,
+    config: Any,
+    space_id: str,
+    force_cpu: bool = False,
+    profile_name: str | None = None,
+) -> ComputePlan:
+    """Resolve ComputePlan honoring Global Settings, Per-Space Settings, and active LaunchProfile."""
+    eff = config.get_space_settings(space_id).resolve(profile_name=profile_name)
+    if eff.backend_override == "cpu":
+        effective_cpu = True
+    elif eff.backend_override == "cuda":
+        effective_cpu = False
+    else:
+        effective_cpu = force_cpu or config.prefer_cpu
+    return resolve_compute_plan(
+        profile,
+        force_cpu=effective_cpu,
+        torch_index_override=config.torch_index_override,
+        vram_tier_override=eff.vram_tier_override,
     )
 
 

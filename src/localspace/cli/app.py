@@ -18,7 +18,14 @@ from rich.table import Table
 from rich.text import Text
 
 from localspace import __version__
-from localspace.cli.render import console, render_doctor, render_space_info, render_spaces_table
+from localspace.cli.render import (
+    console,
+    render_doctor,
+    render_global_config,
+    render_space_info,
+    render_space_settings,
+    render_spaces_table,
+)
 from localspace.engine.installer import InstallError, install_space, uninstall_space
 from localspace.engine.media import render_image_halfblock, render_wav_waveform
 from localspace.engine.models import (
@@ -32,28 +39,57 @@ from localspace.engine.models import (
 from localspace.engine.process import ProcessSupervisor, resolve_launch_command
 from localspace.paths import get_models_dir, get_user_recipes_dir
 from localspace.recipes.loader import (
+    CATEGORY_ORDER,
+    fork_recipe,
     get_recipe,
     import_recipe,
     load_all_recipes,
     load_recipe_file,
     scaffold_recipe,
 )
-from localspace.state import load_config, load_space_state
-from localspace.system.compat import evaluate_compatibility, resolve_compute_plan
+from localspace.state import (
+    AppConfig,
+    LaunchProfile,
+    export_config_file,
+    import_config_file,
+    load_config,
+    load_space_state,
+    parse_args_text,
+    save_config,
+    set_global_config_value,
+    set_space_setting_value,
+    unset_global_config_value,
+    unset_space_setting_value,
+)
+from localspace.system.compat import (
+    evaluate_compatibility,
+    resolve_compute_plan,
+    resolve_space_compute_plan,
+)
 from localspace.system.probe import probe_system
 from localspace.system.toolchain import ensure_ffmpeg, ensure_uv
 
 app = typer.Typer(
     name="localspace",
-    help="✦ LocalSpace — Auto-detecting, zero-error local AI/ML launcher & Local Spaces hub.",
+    help="✦ LocalSpace — Auto-detecting, zero-error local AI/ML launcher & 55+ Local Spaces hub.",
     no_args_is_help=False,
     rich_markup_mode="rich",
 )
 
 models_app = typer.Typer(help="Manage downloaded AI model weights in the Local Model Vault.")
-recipes_app = typer.Typer(help="Browse, import, validate, and scaffold YAML Space recipes.")
+recipes_app = typer.Typer(help="Browse, import, fork, validate, and scaffold YAML Space recipes.")
+config_app = typer.Typer(help="Manage Global Settings, Per-Space Settings, and named Launch Profiles.")
+config_space_app = typer.Typer(help="View or modify per-Space overrides (port, backend, extra_args, env, etc.).")
+config_profile_app = typer.Typer(help="Create, activate, list, or delete named Launch Profiles for a Space.")
+
+config_app.add_typer(config_space_app, name="space")
+config_app.add_typer(config_profile_app, name="profile")
 app.add_typer(models_app, name="models")
 app.add_typer(recipes_app, name="recipes")
+app.add_typer(config_app, name="config")
+
+_FIT_RANK = {"runs_great": 0, "tight_fit": 1, "cpu_slow": 2, "unsupported": 3}
+_CAT_RANK = {cat: idx for idx, cat in enumerate(CATEGORY_ORDER)}
 
 
 def _version_callback(value: bool) -> None:
@@ -107,8 +143,13 @@ def doctor(
             ensure_uv(lambda m: console.print(f"[dim]{m}[/dim]"))
             ensure_ffmpeg(lambda m: console.print(f"[dim]{m}[/dim]"))
 
+    cfg = load_config()
     profile = probe_system()
-    plan = resolve_compute_plan(profile, force_cpu=cpu)
+    plan = resolve_compute_plan(
+        profile,
+        force_cpu=cpu or cfg.prefer_cpu,
+        torch_index_override=cfg.torch_index_override,
+    )
 
     if as_json:
         payload = {
@@ -123,15 +164,35 @@ def doctor(
 
 @app.command("list")
 def list_spaces(
-    category: str | None = typer.Option(None, "--category", "-c", help="Filter by category (llm, image, video, speech, audio, vision, 3d)."),
+    category: str | None = typer.Option(
+        None,
+        "--category",
+        "-c",
+        help="Filter by category (llm, image, vision, video, speech, audio, 3d, ocr, agents).",
+    ),
+    grouped: bool = typer.Option(False, "--grouped", "-g", help="Group Spaces into clean per-category tables."),
+    favorites: bool = typer.Option(False, "--favorites", "-f", help="Show only ★ favorited Spaces."),
     installed: bool = typer.Option(False, "--installed", "-i", help="Show only installed Spaces."),
+    fit: str = typer.Option(
+        "all",
+        "--fit",
+        help="Hardware fit filter: all, runs_great, cpu_friendly, compatible.",
+    ),
+    sort: str = typer.Option(
+        "category",
+        "--sort",
+        help="Sort order: category, fit, name, installed.",
+    ),
+    search: str | None = typer.Option(None, "--search", "-q", help="Search by name, ID, tagline, or tag."),
     as_json: bool = typer.Option(False, "--json", help="Emit catalog as JSON."),
     cpu: bool = typer.Option(False, "--cpu", help="Evaluate compatibility in CPU mode."),
 ) -> None:
     """List all curated Local AI Spaces with hardware compatibility badges."""
+    cfg = load_config()
     profile = probe_system()
-    plan = resolve_compute_plan(profile, force_cpu=cpu)
     all_recipes = load_all_recipes()
+    fav_ids = cfg.favorite_ids()
+    query = search.lower().strip() if search else ""
 
     filtered = []
     states = {}
@@ -139,13 +200,38 @@ def list_spaces(
     for rec in all_recipes.values():
         if category and rec.category != category.lower():
             continue
+        if favorites and rec.id not in fav_ids:
+            continue
         st = load_space_state(rec.id)
         if installed and st.status != "installed":
             continue
+        plan = resolve_space_compute_plan(profile, cfg, rec.id, force_cpu=cpu)
         comp = evaluate_compatibility(rec, profile, plan)
+        if fit == "runs_great" and comp.level != "runs_great":
+            continue
+        if fit == "cpu_friendly" and not (
+            rec.requirements.cpu_supported
+            and (rec.requirements.cpu_fast or rec.requirements.min_vram_gb <= 0.1)
+        ):
+            continue
+        if fit == "compatible" and comp.level == "unsupported":
+            continue
+        if query:
+            hay = " ".join((rec.id, rec.name, rec.category, rec.tagline, rec.description, *rec.tags)).lower()
+            if query not in hay:
+                continue
         filtered.append(rec)
         states[rec.id] = st
         compats[rec.id] = comp
+
+    if sort == "name":
+        filtered.sort(key=lambda r: r.name.lower())
+    elif sort == "fit":
+        filtered.sort(key=lambda r: (_FIT_RANK.get(compats[r.id].level, 9), r.name.lower()))
+    elif sort == "installed":
+        filtered.sort(key=lambda r: (0 if states[r.id].status == "installed" else 1, r.name.lower()))
+    else:
+        filtered.sort(key=lambda r: (_CAT_RANK.get(r.category, 99), r.name.lower()))
 
     if as_json:
         data = [
@@ -154,6 +240,7 @@ def list_spaces(
                 "name": r.name,
                 "category": r.category,
                 "tagline": r.tagline,
+                "favorite": r.id in fav_ids,
                 "status": states[r.id].status,
                 "compatibility": compats[r.id].model_dump(),
             }
@@ -162,26 +249,54 @@ def list_spaces(
         console.print_json(json.dumps(data))
         return
 
-    render_spaces_table(filtered, states, compats)
+    render_spaces_table(filtered, states, compats, config=cfg, grouped=grouped)
 
 
 @app.command()
 def info(
     space_id: str = typer.Argument(..., help="Space ID (e.g. comfyui, kokoro-tts, llama-cpp)."),
     cpu: bool = typer.Option(False, "--cpu", help="Evaluate compatibility in CPU mode."),
+    profile_name: str | None = typer.Option(None, "--profile", help="Preview with a named Launch Profile."),
 ) -> None:
-    """Inspect detailed hardware fit, auto-tuned flags, and models for a Space."""
+    """Inspect detailed hardware fit, effective settings, flags, and models for a Space."""
     try:
         recipe = get_recipe(space_id)
     except KeyError as exc:
         console.print(f"[bold red]Error:[/bold red] {exc}")
         raise typer.Exit(1) from None
 
+    cfg = load_config()
     profile = probe_system()
-    plan = resolve_compute_plan(profile, force_cpu=cpu)
+    plan = resolve_space_compute_plan(profile, cfg, recipe.id, force_cpu=cpu, profile_name=profile_name)
     compat = evaluate_compatibility(recipe, profile, plan)
     state = load_space_state(recipe.id)
-    render_space_info(recipe, state, compat, plan)
+    render_space_info(recipe, state, compat, plan, config=cfg)
+
+
+@app.command()
+def favorite(
+    space_id: str = typer.Argument(..., help="Space ID to star or unstar."),
+    on: bool = typer.Option(False, "--on", help="Always add to Favorites."),
+    off: bool = typer.Option(False, "--off", help="Always remove from Favorites."),
+) -> None:
+    """Pin or unpin a Space to ★ Favorites."""
+    try:
+        rec = get_recipe(space_id)
+    except KeyError as exc:
+        console.print(f"[bold red]Error:[/bold red] {exc}")
+        raise typer.Exit(1) from None
+    cfg = load_config()
+    if on:
+        set_space_setting_value(cfg, rec.id, "favorite", "true")
+        now_fav = True
+    elif off:
+        set_space_setting_value(cfg, rec.id, "favorite", "false")
+        now_fav = False
+    else:
+        now_fav = cfg.toggle_favorite(rec.id)
+    save_config(cfg)
+    icon = "[bold yellow]★ Favorited[/bold yellow]" if now_fav else "[dim]☆ Removed from Favorites[/dim]"
+    console.print(f"{icon}: [bold]{rec.name}[/bold] ({rec.id})")
 
 
 @app.command()
@@ -201,8 +316,9 @@ def install(
         console.print(f"[bold red]Error:[/bold red] {exc}")
         raise typer.Exit(1) from None
 
+    cfg = load_config()
     profile = probe_system()
-    plan = resolve_compute_plan(profile, force_cpu=cpu)
+    plan = resolve_space_compute_plan(profile, cfg, recipe.id, force_cpu=cpu)
     compat = evaluate_compatibility(recipe, profile, plan)
 
     if compat.level == "unsupported":
@@ -229,7 +345,9 @@ def install(
             task = progress.add_task("Preparing...", total=100)
 
             def on_prog(step: int, total: int, label: str) -> None:
-                progress.update(task, completed=int((step / max(1, total)) * 100), description=f"[{step}/{total}] {label}")
+                progress.update(
+                    task, completed=int((step / max(1, total)) * 100), description=f"[{step}/{total}] {label}"
+                )
 
             def on_log(line: str) -> None:
                 if verbose:
@@ -249,11 +367,12 @@ def install(
         console.print(f"\n[bold green]✓ {recipe.name} installed cleanly![/bold green]")
         console.print(f"  Launch with: [bold cyan]localspace run {recipe.id}[/bold cyan]")
 
-        if with_default_model and compat.recommended_model_id:
-            model = next((m for m in recipe.models if m.id == compat.recommended_model_id), None)
+        if with_default_model and recipe.models:
+            eff = cfg.get_space_settings(recipe.id).resolve()
+            model = select_model_for_space(recipe, compat, preferred_model_id=eff.default_model_id)
             if model and not is_model_downloaded(recipe.id, model):
-                console.print(f"\n[cyan]⬇ Downloading recommended model: {model.name}...[/cyan]")
-                path = download_model(recipe, model, hf_token=load_config().huggingface_token)
+                console.print(f"\n[cyan]⬇ Downloading model: {model.name}...[/cyan]")
+                path = download_model(recipe, model, hf_token=cfg.huggingface_token)
                 console.print(f"[bold green]✓ Model ready:[/bold green] {path}")
         elif state.install_log:
             console.print(f"  [dim]Install log: {state.install_log}[/dim]")
@@ -270,8 +389,9 @@ def install(
 def run(
     space_id: str = typer.Argument(..., help="Space ID to launch."),
     mode: str | None = typer.Option(None, "--mode", "-m", help="Launch mode key (e.g. terminal, webui, terminal_chat)."),
+    profile_name: str | None = typer.Option(None, "--profile", help="Use a saved named Launch Profile."),
     port: int | None = typer.Option(None, "--port", "-p", help="Override server port for WebUI/server modes."),
-    host: str = typer.Option("127.0.0.1", "--host", help="Bind host for server modes."),
+    host: str | None = typer.Option(None, "--host", help="Bind host for server modes (defaults to Space/Global setting)."),
     cpu: bool = typer.Option(False, "--cpu", help="Force CPU flags."),
     auto_install: bool = typer.Option(False, "--yes", "-y", help="Auto-install Space/model without prompting."),
     arg: list[str] = typer.Option([], "--arg", "-a", help="Key=Value input parameter for terminal runner modes."),
@@ -283,8 +403,10 @@ def run(
         console.print(f"[bold red]Error:[/bold red] {exc}")
         raise typer.Exit(1) from None
 
+    cfg = load_config()
+    eff = cfg.get_space_settings(recipe.id).resolve(profile_name=profile_name)
     profile = probe_system()
-    plan = resolve_compute_plan(profile, force_cpu=cpu)
+    plan = resolve_space_compute_plan(profile, cfg, recipe.id, force_cpu=cpu, profile_name=profile_name)
     compat = evaluate_compatibility(recipe, profile, plan)
 
     state = load_space_state(recipe.id)
@@ -294,7 +416,7 @@ def run(
         else:
             raise typer.Exit(1) from None
 
-    chosen_mode_key = mode or recipe.launch.default_mode
+    chosen_mode_key = mode or eff.mode or recipe.launch.default_mode
     if chosen_mode_key not in recipe.launch.modes:
         available = ", ".join(recipe.launch.modes.keys())
         console.print(f"[bold red]Unknown mode '{chosen_mode_key}'. Available: {available}[/bold red]")
@@ -349,6 +471,7 @@ def run(
             mode=mspec,
             compat=compat,
             input_values=input_values,
+            profile_name=profile_name,
         )
         console.print(f"\n[bold cyan]▶ Running {recipe.name} ({mspec.label})...[/bold cyan]")
         proc = subprocess.Popen(
@@ -409,16 +532,14 @@ def run(
     # ── WebUI or Native Chat Server Mode ──────────────────────────────────────
     model_path: Path | None = None
     if any("{model_path}" in tok for tok in mspec.command) and recipe.models:
-        chosen_model = select_model_for_space(recipe, compat)
+        chosen_model = select_model_for_space(recipe, compat, preferred_model_id=eff.default_model_id)
         if chosen_model is not None:
             model_path = get_expected_model_path(recipe.id, chosen_model)
             if not is_model_downloaded(recipe.id, chosen_model):
                 console.print(
-                    f"[cyan]⬇ Downloading recommended model: {chosen_model.name} ({chosen_model.size_gb:.1f} GB)...[/cyan]"
+                    f"[cyan]⬇ Downloading model: {chosen_model.name} ({chosen_model.size_gb:.1f} GB)...[/cyan]"
                 )
-                model_path = download_model(
-                    recipe, chosen_model, hf_token=load_config().huggingface_token
-                )
+                model_path = download_model(recipe, chosen_model, hf_token=cfg.huggingface_token)
 
     async def _run_supervised() -> None:
         sup = ProcessSupervisor()
@@ -430,6 +551,7 @@ def run(
             host=host,
             preferred_port=port,
             model_path=model_path,
+            profile_name=profile_name,
         )
         console.print(
             Panel(
@@ -463,7 +585,258 @@ def uninstall(
     console.print(f"[bold green]✓ Uninstalled {space_id}[/bold green]")
 
 
+# ── Global, Per-Space & Launch Profile Config Subcommands ─────────────────────
+
+
+@config_app.command("show")
+def config_show(
+    as_json: bool = typer.Option(False, "--json", help="Emit configuration as JSON."),
+    show_secrets: bool = typer.Option(False, "--show-secrets", help="Display unredacted API tokens."),
+) -> None:
+    """Display Global Settings and all per-Space overrides."""
+    cfg = load_config()
+    if as_json:
+        dump = cfg.model_copy(deep=True)
+        if not show_secrets:
+            if dump.huggingface_token:
+                dump.huggingface_token = "***"
+            if dump.github_token:
+                dump.github_token = "***"
+        console.print_json(dump.model_dump_json())
+        return
+    render_global_config(cfg, show_secrets=show_secrets)
+
+
+@config_app.command("set", context_settings={"ignore_unknown_options": True})
+def config_set(
+    key: str = typer.Argument(..., help="Global setting key (e.g. theme, default_host, prefer_cpu, torch_index_override, hf_endpoint)."),
+    value: str = typer.Argument(..., help="Value to set."),
+) -> None:
+    """Set a Global LocalSpace configuration option cleanly without editing JSON."""
+    cfg = load_config()
+    try:
+        updated = set_global_config_value(cfg, key, value)
+    except Exception as exc:
+        console.print(f"[bold red]✖ Invalid setting:[/bold red] {exc}")
+        raise typer.Exit(1) from None
+    save_config(updated)
+    console.print(f"[bold green]✓ Set global[/bold green] [cyan]{key}[/cyan] = {getattr(updated, key)!r}")
+
+
+@config_app.command("unset")
+def config_unset(
+    key: str = typer.Argument(..., help="Global setting key to restore to default."),
+) -> None:
+    """Restore a single Global setting back to its default value."""
+    cfg = load_config()
+    try:
+        updated = unset_global_config_value(cfg, key)
+    except Exception as exc:
+        console.print(f"[bold red]✖ Error:[/bold red] {exc}")
+        raise typer.Exit(1) from None
+    save_config(updated)
+    console.print(f"[bold green]↺ Reset global[/bold green] [cyan]{key}[/cyan] to default ({getattr(updated, key)!r})")
+
+
+@config_app.command("reset")
+def config_reset(
+    all_spaces: bool = typer.Option(False, "--all", help="Also clear all per-Space settings & Launch Profiles."),
+) -> None:
+    """Reset Global Settings to defaults (preserves per-Space settings unless --all is passed)."""
+    cur = load_config()
+    fresh = AppConfig(space_settings={} if all_spaces else cur.space_settings)
+    save_config(fresh)
+    console.print("[bold green]↺ Configuration reset cleanly.[/bold green]")
+
+
+@config_app.command("export")
+def config_export(
+    dest: Path = typer.Argument(..., help="Destination JSON file path."),
+    include_secrets: bool = typer.Option(False, "--include-secrets", help="Include API tokens in exported file."),
+) -> None:
+    """Export all Global & Per-Space settings to a shareable JSON backup."""
+    out = export_config_file(dest, include_secrets=include_secrets)
+    console.print(f"[bold green]✓ Exported settings ->[/bold green] {out}")
+
+
+@config_app.command("import")
+def config_import(
+    src: Path = typer.Argument(..., help="Source JSON settings file path."),
+    merge_spaces: bool = typer.Option(False, "--merge-spaces", help="Merge imported per-Space overrides into existing ones."),
+) -> None:
+    """Import and validate Global & Per-Space settings from JSON."""
+    try:
+        import_config_file(src, merge_spaces=merge_spaces)
+        console.print(f"[bold green]✓ Imported settings from[/bold green] {src}")
+    except Exception as exc:
+        console.print(f"[bold red]✖ Import failed:[/bold red] {exc}")
+        raise typer.Exit(1) from None
+
+
+@config_space_app.command("show")
+def config_space_show(
+    space_id: str = typer.Argument(..., help="Space ID."),
+    as_json: bool = typer.Option(False, "--json", help="Emit per-Space settings as JSON."),
+) -> None:
+    """Show all settings & saved Launch Profiles for a specific Space."""
+    try:
+        get_recipe(space_id)
+    except KeyError as exc:
+        console.print(f"[bold red]Error:[/bold red] {exc}")
+        raise typer.Exit(1) from None
+    ss = load_config().get_space_settings(space_id)
+    if as_json:
+        console.print_json(ss.model_dump_json())
+        return
+    render_space_settings(space_id, ss)
+
+
+@config_space_app.command("set", context_settings={"ignore_unknown_options": True})
+def config_space_set(
+    space_id: str = typer.Argument(..., help="Space ID."),
+    key: str = typer.Argument(..., help="Key: port, host, backend, vram_tier, model, extra_args, env.<VAR>, python_version, git_ref, extra_pip_packages, output_dir, auto_open_browser, favorite, active_profile."),
+    value: str = typer.Argument(..., help="Value to set."),
+) -> None:
+    """Set a per-Space override cleanly from the CLI."""
+    try:
+        get_recipe(space_id)
+        cfg = load_config()
+        set_space_setting_value(cfg, space_id, key, value)
+        save_config(cfg)
+        console.print(f"[bold green]✓ Updated {space_id}[/bold green] · [cyan]{key}[/cyan] = {value!r}")
+    except Exception as exc:
+        console.print(f"[bold red]✖ Failed:[/bold red] {exc}")
+        raise typer.Exit(1) from None
+
+
+@config_space_app.command("unset")
+def config_space_unset(
+    space_id: str = typer.Argument(..., help="Space ID."),
+    key: str = typer.Argument(..., help="Setting key or env.<VAR> to clear."),
+) -> None:
+    """Clear a single per-Space setting back to default."""
+    try:
+        cfg = load_config()
+        unset_space_setting_value(cfg, space_id, key)
+        save_config(cfg)
+        console.print(f"[bold green]↺ Cleared {space_id}[/bold green] · [cyan]{key}[/cyan]")
+    except Exception as exc:
+        console.print(f"[bold red]✖ Failed:[/bold red] {exc}")
+        raise typer.Exit(1) from None
+
+
+@config_space_app.command("reset")
+def config_space_reset(
+    space_id: str = typer.Argument(..., help="Space ID."),
+) -> None:
+    """Reset all overrides and profiles for a Space back to recipe defaults."""
+    cfg = load_config()
+    cfg.reset_space_settings(space_id, keep_favorite=True)
+    save_config(cfg)
+    console.print(f"[bold green]↺ Reset Space settings for {space_id}.[/bold green]")
+
+
+@config_profile_app.command("list")
+def config_profile_list(space_id: str = typer.Argument(..., help="Space ID.")) -> None:
+    """List saved Launch Profiles for a Space."""
+    ss = load_config().get_space_settings(space_id)
+    if not ss.profiles:
+        console.print(f"[dim]No Launch Profiles saved for {space_id} yet.[/dim]")
+        return
+    render_space_settings(space_id, ss)
+
+
+@config_profile_app.command("save")
+def config_profile_save(
+    space_id: str = typer.Argument(..., help="Space ID."),
+    profile_name: str = typer.Argument(..., help="Profile name (e.g. Fast Draft, High Quality)."),
+    mode: str | None = typer.Option(None, "--mode", help="Default launch mode key for this profile."),
+    model: str | None = typer.Option(None, "--model", help="Preferred model ID for this profile."),
+    port: int | None = typer.Option(None, "--port", help="Custom port for this profile."),
+    host: str | None = typer.Option(None, "--host", help="Custom host for this profile."),
+    backend: str = typer.Option("auto", "--backend", help="Backend override: auto, cuda, cpu."),
+    vram_tier: str = typer.Option("auto", "--vram-tier", help="VRAM tier: auto, cpu, low, medium, high, ultra."),
+    args: str = typer.Option("", "--args", help="Extra CLI arguments string."),
+    env_var: list[str] = typer.Option([], "--env", help="KEY=VALUE environment variable (repeatable)."),
+    activate: bool = typer.Option(True, "--activate/--no-activate", help="Make this profile active immediately."),
+) -> None:
+    """Create or update a named Launch Profile for a Space."""
+    try:
+        get_recipe(space_id)
+        env_map: dict[str, str] = {}
+        for item in env_var:
+            if "=" in item:
+                k, v = item.split("=", 1)
+                env_map[k.strip()] = v.strip()
+        prof = LaunchProfile(
+            name=profile_name,
+            mode=mode,
+            model_id=model,
+            port=port,
+            host=host,
+            backend_override=backend,  # type: ignore[arg-type]
+            vram_tier_override=vram_tier,  # type: ignore[arg-type]
+            extra_args=parse_args_text(args),
+            env=env_map,
+        )
+        cfg = load_config()
+        ss = cfg.get_space_settings(space_id).model_copy(deep=True)
+        ss.profiles[profile_name] = prof
+        if activate:
+            ss.active_profile = profile_name
+        cfg.set_space_settings(space_id, ss)
+        save_config(cfg)
+        console.print(f"[bold green]✓ Saved Launch Profile '{profile_name}' for {space_id}[/bold green]")
+    except Exception as exc:
+        console.print(f"[bold red]✖ Failed:[/bold red] {exc}")
+        raise typer.Exit(1) from None
+
+
+@config_profile_app.command("use")
+def config_profile_use(
+    space_id: str = typer.Argument(..., help="Space ID."),
+    profile_name: str = typer.Argument(..., help="Profile name to activate, or 'none' to use base settings."),
+) -> None:
+    """Activate (or deactivate) a saved Launch Profile for a Space."""
+    cfg = load_config()
+    ss = cfg.get_space_settings(space_id).model_copy(deep=True)
+    if profile_name.lower() in ("none", "base", "default", "off"):
+        ss.active_profile = None
+        cfg.set_space_settings(space_id, ss)
+        save_config(cfg)
+        console.print(f"[bold green]✓ Deactivated Launch Profile for {space_id} (using base settings).[/bold green]")
+        return
+    if profile_name not in ss.profiles:
+        avail = ", ".join(sorted(ss.profiles.keys())) or "(none)"
+        console.print(f"[bold red]Unknown profile '{profile_name}'. Available: {avail}[/bold red]")
+        raise typer.Exit(1) from None
+    ss.active_profile = profile_name
+    cfg.set_space_settings(space_id, ss)
+    save_config(cfg)
+    console.print(f"[bold green]✓ Active Launch Profile for {space_id}:[/bold green] {profile_name}")
+
+
+@config_profile_app.command("rm")
+def config_profile_rm(
+    space_id: str = typer.Argument(..., help="Space ID."),
+    profile_name: str = typer.Argument(..., help="Profile name to delete."),
+) -> None:
+    """Delete a saved Launch Profile from a Space."""
+    cfg = load_config()
+    ss = cfg.get_space_settings(space_id).model_copy(deep=True)
+    if profile_name not in ss.profiles:
+        console.print(f"[yellow]Profile '{profile_name}' not found on {space_id}.[/yellow]")
+        return
+    del ss.profiles[profile_name]
+    if ss.active_profile == profile_name:
+        ss.active_profile = None
+    cfg.set_space_settings(space_id, ss)
+    save_config(cfg)
+    console.print(f"[bold green]✓ Deleted profile '{profile_name}' from {space_id}.[/bold green]")
+
+
 # ── Models Subcommands ────────────────────────────────────────────────────────
+
 
 @models_app.command("list")
 def models_list() -> None:
@@ -505,6 +878,7 @@ def models_download(
     if not recipe.models:
         console.print(f"[yellow]{recipe.name} downloads its weights automatically on first launch.[/yellow]")
         return
+    cfg = load_config()
     if model_id:
         model = next((m for m in recipe.models if m.id == model_id), None)
         if not model:
@@ -513,12 +887,13 @@ def models_download(
             raise typer.Exit(1) from None
     else:
         profile = probe_system()
-        plan = resolve_compute_plan(profile)
+        plan = resolve_space_compute_plan(profile, cfg, recipe.id)
         compat = evaluate_compatibility(recipe, profile, plan)
-        model = next((m for m in recipe.models if m.id == compat.recommended_model_id), recipe.models[0])
+        eff = cfg.get_space_settings(recipe.id).resolve()
+        model = select_model_for_space(recipe, compat, preferred_model_id=eff.default_model_id) or recipe.models[0]
 
     console.print(f"[cyan]⬇ Downloading {model.name} ({model.size_gb:.2f} GB)...[/cyan]")
-    path = download_model(recipe, model, hf_token=load_config().huggingface_token)
+    path = download_model(recipe, model, hf_token=cfg.huggingface_token)
     console.print(f"[bold green]✓ Saved to:[/bold green] {path}")
 
 
@@ -541,18 +916,20 @@ def models_rm(
 
 # ── Recipes Subcommands ───────────────────────────────────────────────────────
 
+
 @recipes_app.command("list")
 def recipes_list() -> None:
     """List built-in and custom user YAML recipes."""
     recipes = load_all_recipes()
-    tbl = Table(title=f"YAML Recipes (Custom dir: {get_user_recipes_dir()})", box=box.ROUNDED, expand=True)
+    tbl = Table(title=f"YAML Recipes ({len(recipes)} total · Custom dir: {get_user_recipes_dir()})", box=box.ROUNDED, expand=True)
     tbl.add_column("ID", style="bold")
     tbl.add_column("Name")
+    tbl.add_column("Category")
     tbl.add_column("Source")
     tbl.add_column("Path", style="dim")
     for r in recipes.values():
         src = "[magenta]Custom[/magenta]" if r.is_custom else "[cyan]Built-in[/cyan]"
-        tbl.add_row(r.id, r.name, src, r.source_path or "-")
+        tbl.add_row(r.id, r.name, r.category, src, r.source_path or "-")
     console.print(tbl)
 
 
@@ -566,6 +943,20 @@ def recipes_add(
         console.print(f"[bold green]✓ Imported Space '{rec.name}' ({rec.id}) -> {dest}[/bold green]")
     except Exception as exc:
         console.print(f"[bold red]✖ Failed to import recipe:[/bold red] {exc}")
+        raise typer.Exit(1) from None
+
+
+@recipes_app.command("fork")
+def recipes_fork(
+    space_id: str = typer.Argument(..., help="Built-in Space ID to fork into ~/.localspace/recipes/."),
+    overwrite: bool = typer.Option(False, "--overwrite", help="Overwrite an existing custom fork."),
+) -> None:
+    """Copy a built-in Space recipe YAML into ~/.localspace/recipes/ for full customization."""
+    try:
+        dest = fork_recipe(space_id, overwrite=overwrite)
+        console.print(f"[bold green]✓ Forked custom recipe YAML ->[/bold green] {dest}")
+    except Exception as exc:
+        console.print(f"[bold red]✖ Fork failed:[/bold red] {exc}")
         raise typer.Exit(1) from None
 
 
@@ -586,7 +977,10 @@ def recipes_validate(
     try:
         rec = load_recipe_file(path)
         console.print(
-            Text(f"✓ Valid recipe: {rec.icon} {rec.name} ({rec.id}) · {len(rec.launch.modes)} launch mode(s)", style="bold green")
+            Text(
+                f"✓ Valid recipe: {rec.icon} {rec.name} ({rec.id}) · {len(rec.launch.modes)} launch mode(s)",
+                style="bold green",
+            )
         )
     except Exception as exc:
         console.print(f"[bold red]✖ Validation failed:[/bold red] {exc}")

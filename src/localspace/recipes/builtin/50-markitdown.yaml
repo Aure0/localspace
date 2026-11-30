@@ -1,0 +1,57 @@
+id: markitdown
+name: "Microsoft MarkItDown"
+tagline: "Instant zero-GPU conversion of PDF, Word, Excel, PowerPoint, HTML & ZIP to Markdown"
+description: |
+  Microsoft's wildly popular utility for feeding real-world files directly into local LLMs
+  and RAG pipelines. Converts PDFs, DOCX, XLSX, PPTX, HTML, CSV, JSON, EPUB, and ZIP
+  archives to clean Markdown in a fraction of a second on any machine!
+category: ocr
+icon: "⚡"
+tags: ["ocr", "markdown", "microsoft", "pdf", "docx", "xlsx", "rag", "cpu-fast"]
+homepage: "https://github.com/microsoft/markitdown"
+repo_url: "https://github.com/microsoft/markitdown"
+license: "MIT"
+
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 0
+  min_ram_gb: 2
+  disk_gb: 1
+  cpu_supported: true
+  cpu_fast: true
+  platforms: ["linux", "windows"]
+  system_tools: ["uv"]
+
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: false
+  extra_packages: ["markitdown[all]>=0.1.0"]
+  bundled_runner: "ocr_runner.py"
+  verify_command: ["{python}", "-c", "from markitdown import MarkItDown; print('MarkItDown ready')"]
+
+models: []
+
+launch:
+  default_mode: terminal
+  tier_args:
+    cpu: []
+    low: []
+    medium: []
+    high: []
+    ultra: []
+  modes:
+    terminal:
+      kind: native_runner
+      label: "Convert File to Markdown"
+      description: "Convert almost any Office, PDF, HTML, or archive file into clean Markdown."
+      command: ["{python}", "{runner}", "--task", "markitdown", "--output-dir", "{output_dir}"]
+      working_dir: space
+      output_type: text
+      inputs:
+        - name: input_file
+          label: "Input File Path"
+          type: file
+          required: true
+          placeholder: "/path/to/report.docx"
+          flag: "--input"

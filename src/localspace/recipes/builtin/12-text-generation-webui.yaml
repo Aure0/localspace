@@ -1,0 +1,56 @@
+id: text-generation-webui
+name: "Text Generation WebUI"
+tagline: "Oobabooga's Swiss-army-knife local LLM interface (chat, instruct, notebook, LoRA)"
+description: |
+  The legendary open-source Gradio interface for local language models by oobabooga.
+  Supports GGUF (llama.cpp), Transformers, ExLlama, character cards, system prompt presets,
+  extensions, multimodal vision, and an OpenAI-compatible REST API.
+category: llm
+icon: "📚"
+tags: ["llm", "oobabooga", "textgen", "webui", "gradio", "gguf"]
+homepage: "https://github.com/oobabooga/textgen"
+repo_url: "https://github.com/oobabooga/textgen"
+license: "AGPL-3.0"
+
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 8
+  min_ram_gb: 8
+  disk_gb: 5
+  cpu_supported: true
+  cpu_fast: false
+  platforms: ["linux", "windows"]
+  system_tools: ["uv", "git"]
+
+install:
+  strategy: python_git
+  python_version: "3.11"
+  git_repo: "https://github.com/oobabooga/textgen.git"
+  torch_required: true
+  torch_packages: ["torch", "torchvision", "torchaudio"]
+  requirements_files: ["requirements/portable/requirements.txt"]
+  skip_packages: ["torch", "torchvision", "torchaudio", "llama-cpp-python", "bitsandbytes", "flash-attn"]
+  extra_packages: ["gradio", "transformers", "accelerate", "safetensors"]
+  verify_command: ["{python}", "-c", "import torch, transformers, gradio; print('TextGen WebUI ready')"]
+  post_install_notes: "Place GGUF or HuggingFace models into ~/.localspace/models/ or download them directly in the Model tab."
+
+models: []
+
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--cpu"]
+    low: ["--auto-devices"]
+    medium: ["--auto-devices"]
+    high: []
+    ultra: []
+  modes:
+    webui:
+      kind: webui
+      label: "Launch TextGen WebUI"
+      description: "Launch Oobabooga's Text Generation WebUI with OpenAI API enabled."
+      command: ["{python}", "{repo}/server.py", "--listen-host", "{host}", "--listen-port", "{port}", "--model-dir", "{models_dir}/gguf", "--api", "{tier_args}"]
+      working_dir: repo
+      default_port: 7860
+      ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
+      health_path: "/"

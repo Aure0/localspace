@@ -1,0 +1,56 @@
+id: kotaemon-rag
+name: "Kotaemon Document RAG"
+tagline: "Clean Gradio RAG workspace to chat with PDFs, citations & local vector search"
+description: |
+  An open-source NotebookLM-like local document Q&A studio! Upload folders of PDFs, docs,
+  or notes, run hybrid semantic + keyword retrieval, and inspect highlighted page citations
+  alongside answers from your local llama.cpp server.
+category: agents
+icon: "🗂"
+tags: ["agents", "rag", "kotaemon", "pdf-chat", "citations", "knowledge-base"]
+homepage: "https://cinnamon.github.io/kotaemon"
+repo_url: "https://github.com/Cinnamon/kotaemon"
+license: "Apache-2.0"
+
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 0
+  min_ram_gb: 6
+  disk_gb: 3
+  cpu_supported: true
+  cpu_fast: true
+  platforms: ["linux", "windows"]
+  system_tools: ["uv", "git"]
+
+install:
+  strategy: python_git
+  python_version: "3.10"
+  git_repo: "https://github.com/Cinnamon/kotaemon.git"
+  torch_required: false
+  extra_packages: ["gradio>=4.44.0", "fastembed", "chromadb", "pypdf", "openai"]
+  verify_command: ["{python}", "-c", "import gradio, chromadb; print('Kotaemon RAG base ready')"]
+  post_install_notes: "Configure your local llama-cpp endpoint (http://127.0.0.1:8080/v1) inside Kotaemon's Resources tab."
+
+models: []
+
+launch:
+  default_mode: webui
+  env:
+    GRADIO_SERVER_NAME: "{host}"
+    GRADIO_SERVER_PORT: "{port}"
+  tier_args:
+    cpu: []
+    low: []
+    medium: []
+    high: []
+    ultra: []
+  modes:
+    webui:
+      kind: webui
+      label: "Launch Kotaemon RAG UI"
+      description: "Start Kotaemon's document Q&A and citation workspace."
+      command: ["{python}", "{repo}/app.py"]
+      working_dir: repo
+      default_port: 7880
+      ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
+      health_path: "/"

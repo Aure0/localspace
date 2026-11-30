@@ -1,155 +1,146 @@
-# CLI Reference
+# ⌨ CLI Reference
 
-Both `localspace` and its short alias `lspace` invoke the same CLI. Running `localspace` with no subcommand opens the full-screen interactive TUI.
-
----
-
-## Global Options
-
-```bash
-localspace [--version | -V] [--theme THEME] [--cpu] [COMMAND]
-```
-
-| Flag | Description |
-|---|---|
-| `-V`, `--version` | Print installed LocalSpace version and exit |
-| `--theme` | Start TUI with `tokyo-night`, `catppuccin-mocha`, or `high-contrast` |
-| `--cpu` | Force CPU compute backend (ignores NVIDIA CUDA even if present) |
-| `--help` | Show command help |
+LocalSpace ships both **`localspace`** and the shorter alias **`lspace`**. Running either with no arguments opens the full-screen interactive TUI.
 
 ---
 
-## `localspace tui`
-Explicitly launches the full-screen Textual TUI hub.
+## Core Commands
+
+### `localspace [tui]`
+Launch the interactive Terminal Hub.
 
 ```bash
-localspace tui [--theme tokyo-night|catppuccin-mocha|high-contrast] [--cpu]
+localspace
+localspace tui --theme high-contrast --cpu
 ```
 
----
-
-## `localspace doctor`
-Scans host OS, CPU, RAM, disk, NVIDIA GPUs, driver CUDA version, PyTorch wheel resolution, and toolchain health (`uv`, `git`, `ffmpeg`, `python`).
+### `localspace doctor`
+Inspect OS, CPU, RAM, Disk, NVIDIA GPU/CUDA, resolved PyTorch CUDA wheel index, and toolchain health (`uv`, `git`, `ffmpeg`, `python`).
 
 ```bash
-localspace doctor [--json] [--bootstrap] [--cpu]
+localspace doctor
+localspace doctor --bootstrap   # Auto-install managed uv & portable ffmpeg
+localspace doctor --json        # Machine-readable JSON report
+localspace doctor --cpu         # Preview CPU compute plan
 ```
 
-| Flag | Description |
-|---|---|
-| `--json` | Output structured JSON (`{"system": ..., "compute_plan": ...}`) for automation |
-| `--bootstrap` | Auto-download missing managed helpers (`uv`, portable static `ffmpeg`) into `~/.localspace/bin/` |
-| `--cpu` | Preview the resolved compute plan in CPU-only mode |
-
----
-
-## `localspace list`
-Displays all curated and custom Spaces with real-time compatibility badges, install status, and launch modes.
+### `localspace list`
+Browse all **55 curated Local AI Spaces** with hardware fit badges, category grouping, filtering, and sorting.
 
 ```bash
-localspace list [--category CAT] [--installed] [--json] [--cpu]
+localspace list                              # Flat catalog table (55 Spaces)
+localspace list --grouped                    # Grouped into 9 clean category tables
+localspace list --category ocr               # Filter: llm|image|vision|video|speech|audio|3d|ocr|agents
+localspace list --fit cpu_friendly           # Filter: all|runs_great|cpu_friendly|compatible
+localspace list --sort fit                   # Sort: category|fit|name|installed
+localspace list --favorites                  # Only ★ starred Spaces
+localspace list --installed                  # Only installed Spaces
+localspace list --search whisper             # Instant text/tag search
+localspace list --json                       # Structured JSON output
 ```
 
-| Flag | Description |
-|---|---|
-| `-c`, `--category` | Filter by `llm`, `image`, `video`, `speech`, `audio`, `vision`, or `3d` |
-| `-i`, `--installed` | Show only installed Spaces |
-| `--json` | Emit catalog + compatibility reports as JSON |
-| `--cpu` | Evaluate compatibility assuming CPU-only execution |
-
----
-
-## `localspace info <space-id>`
-Shows a detailed hardware fit card, auto-tuned CLI flags, install strategy, repository link, and model catalog for a single Space.
+### `localspace info <space_id>`
+Show detailed requirements, effective auto-tuned + custom CLI flags, active per-Space settings, Launch Profiles, and downloadable models.
 
 ```bash
-localspace info comfyui
-localspace info llama-cpp --cpu
+localspace info llama-cpp
+localspace info comfyui --profile "High Quality"
 ```
 
----
-
-## `localspace install <space-id>`
-Installs a Space into its own isolated environment under `~/.localspace/spaces/<space-id>/`, runs auto-patches, and executes a verification smoke test.
+### `localspace favorite <space_id>`
+Pin or unpin a Space to `★ Favorites`.
 
 ```bash
-localspace install <space-id> [--cpu] [--reinstall] [--with-default-model] [--verbose]
+localspace favorite llama-cpp        # Toggle favorite
+localspace favorite comfyui --on     # Star
+localspace favorite comfyui --off    # Unstar
 ```
 
-| Flag | Description |
-|---|---|
-| `--cpu` | Install CPU-only PyTorch/ONNX/binary builds even on CUDA hardware |
-| `--reinstall` | Wipe existing `venv/`, `repo/`, `bin/` and reinstall cleanly |
-| `--with-default-model` | Immediately download the hardware-recommended default model after install |
-| `-v`, `--verbose` | Stream full `uv`, `git`, and verification stdout/stderr to the terminal |
-
----
-
-## `localspace run <space-id>`
-Launches a Space in Native Terminal mode (interactive prompts or `--arg key=value` flags with inline image/waveform previews) or supervised WebUI/server mode (`Ctrl+C` cleanly stops the process tree).
+### `localspace install <space_id>`
+Zero-error isolated installation (auto-provisions Python via `uv`, installs hardware-locked PyTorch/ONNX, applies recipe patches, and runs post-install verification). Honors Global & Per-Space settings (`python_version_override`, `git_ref_override`, `extra_pip_packages`, `torch_index_override`).
 
 ```bash
-localspace run <space-id> [--mode MODE] [--port PORT] [--host HOST] [--cpu] [--yes] [--arg KEY=VALUE]...
+localspace install kokoro-tts --with-default-model
+localspace install markitdown
+localspace install comfyui --reinstall --verbose
+localspace install faster-whisper --cpu
 ```
 
-| Flag | Description |
-|---|---|
-| `-m`, `--mode` | Launch mode key from the recipe (e.g. `terminal`, `webui`, `terminal_chat`) |
-| `-p`, `--port` | Preferred local TCP port (auto-increments if busy) |
-| `--host` | Bind host for server modes (default `127.0.0.1`) |
-| `--cpu` | Override hardware flags to CPU tier |
-| `-y`, `--yes` | Auto-install the Space without interactive confirmation if not yet installed |
-| `-a`, `--arg` | Repeatable `key=value` input parameter for `native_runner` modes |
+### `localspace run <space_id>`
+Launch an installed Space in Native Terminal Studio, Terminal Chat, or supervised WebUI mode — automatically applying your Space Settings and active (or `--profile`) Launch Profile.
 
-**Examples:**
 ```bash
-# Interactive guided prompts:
+# Interactive terminal prompt or WebUI launch
 localspace run kokoro-tts
+localspace run comfyui --port 8190 --host 0.0.0.0
 
-# Non-interactive scripted execution:
-localspace run kokoro-tts \
-  --arg text="Hello from LocalSpace!" \
-  --arg voice=af_heart \
-  --arg speed=1.0 \
-  --arg lang=en-us
+# Launch with a saved Launch Profile
+localspace run llama-cpp --profile "Fast Draft"
 
-# Upscale an image with TrueColor preview in terminal:
-localspace run upscale-cutout --arg input_file=./photo.png --arg task=upscale-x4
-
-# Launch ComfyUI WebUI on port 9000:
-localspace run comfyui --port 9000
+# Non-interactive scriptable execution with --arg key=value
+localspace run markitdown --arg input_file=./report.pdf
+localspace run kokoro-tts --arg text="Hello from LocalSpace!" --arg voice=af_heart
 ```
 
----
-
-## `localspace uninstall <space-id>`
-Cleanly removes an installed Space's isolated environment and repository.
+### `localspace uninstall <space_id>`
+Cleanly remove a Space's isolated virtual environment and cloned repo (preserving shared models unless `--purge-models` is passed).
 
 ```bash
-localspace uninstall <space-id> [--purge-models]
+localspace uninstall comfyui
+localspace uninstall llama-cpp --purge-models
 ```
 
 ---
 
-## `localspace models`
-Inspect, download, and delete checkpoints stored in the shared Local Model Vault (`~/.localspace/models/`).
+## Settings & Launch Profiles (`localspace config`)
+
+See the full **[Settings & Launch Profiles Guide](settings.md)** for every supported key.
+
+### Global Settings
+```bash
+localspace config show [--json] [--show-secrets]
+localspace config set <key> <value>
+localspace config unset <key>
+localspace config reset [--all]
+localspace config export <file.json> [--include-secrets]
+localspace config import <file.json> [--merge-spaces]
+```
+
+### Per-Space Settings (`localspace config space`)
+```bash
+localspace config space show <space_id> [--json]
+localspace config space set <space_id> <key> <value>
+localspace config space unset <space_id> <key>
+localspace config space reset <space_id>
+```
+Supported keys: `port`, `host`, `backend`, `vram_tier`, `model`, `extra_args`, `env.<VAR>`, `python_version`, `git_ref`, `extra_pip_packages`, `output_dir`, `auto_open_browser`, `favorite`, `active_profile`.
+
+### Launch Profiles (`localspace config profile`)
+```bash
+localspace config profile list <space_id>
+localspace config profile save <space_id> <name> [--mode M] [--model ID] [--port P] [--host H] [--backend B] [--vram-tier T] [--args "..."] [--env K=V]
+localspace config profile use <space_id> <name|none>
+localspace config profile rm <space_id> <name>
+```
+
+---
+
+## Model Vault (`localspace models`)
 
 ```bash
 localspace models list
-localspace models download <space-id> [model-id]
-localspace models rm <space-id> <model-id>
+localspace models download llama-cpp [model_id]
+localspace models rm llama-cpp qwen25-1.5b-q4
 ```
-
-> Omitting `[model-id]` in `models download` automatically fetches the best model for your detected hardware tier.
 
 ---
 
-## `localspace recipes`
-Manage built-in and custom YAML recipes in `~/.localspace/recipes/`.
+## YAML Recipes (`localspace recipes`)
 
 ```bash
-localspace recipes list
-localspace recipes new <slug-id>
-localspace recipes validate <path-to-yaml>
-localspace recipes add <local-path-or-https-url>
+localspace recipes list                    # List all 55 built-in + custom recipes
+localspace recipes fork <space_id>         # Copy built-in YAML into ~/.localspace/recipes/
+localspace recipes add <path_or_url>       # Import & validate a community recipe
+localspace recipes new <space_id>          # Scaffold a new starter recipe YAML
+localspace recipes validate <file.yaml>    # Strict Pydantic schema validation
 ```

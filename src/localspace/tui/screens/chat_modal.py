@@ -55,7 +55,12 @@ class ChatModal(ModalScreen[None]):
         ]
         self._mp: ManagedProcess | None = None
         self._busy = False
-        self._model_spec: ModelSpec | None = select_model_for_space(recipe, compat)
+        from localspace.state import load_config
+
+        eff = load_config().get_space_settings(recipe.id).resolve()
+        self._model_spec: ModelSpec | None = select_model_for_space(
+            recipe, compat, preferred_model_id=eff.default_model_id
+        )
         self._startup_task: asyncio.Task[None] | None = None
 
     def compose(self) -> ComposeResult:

@@ -1,4 +1,4 @@
-/* LocalSpace — Modern, Clean & Accessible Textual CSS */
+/* LocalSpace — Modern, Clean & Accessible Textual CSS (v0.2 3-Pane + Settings) */
 
 Screen {
     background: $background;
@@ -61,54 +61,67 @@ TabPane {
 
 #search-input {
     width: 1fr;
-    min-width: 18;
-    max-width: 30;
+    min-width: 22;
     margin-right: 1;
 }
 
-.cat-btn {
-    min-width: 5;
-    width: auto;
-    height: 3;
-    padding: 0 1;
+#fit-filter {
+    width: 24;
     margin-right: 1;
-    border: none;
-    background: $surface;
-    color: $foreground;
 }
 
-.cat-btn.-active {
-    background: $primary;
-    color: $background;
-    text-style: bold;
+#sort-select {
+    width: 22;
 }
 
-#btn-installed-filter {
-    min-width: 11;
-    width: auto;
-    height: 3;
-    padding: 0 1;
-    border: none;
-    background: $surface;
-    color: $foreground;
-}
-
-#btn-installed-filter.-active {
-    background: $success;
-    color: $background;
-    text-style: bold;
-}
-
-/* Split Catalog Layout */
+/* 3-Pane Catalog Layout: Category Rail + Space List + Space Inspector */
 #spaces-split {
     height: 1fr;
     layout: horizontal;
 }
 
+#category-rail-pane {
+    width: 24;
+    min-width: 23;
+    max-width: 26;
+    height: 1fr;
+    background: $surface;
+    border: round $panel;
+    padding: 0;
+    margin-right: 1;
+}
+
+#category-rail-pane:focus-within {
+    border: round $primary;
+}
+
+.pane-header {
+    height: 1;
+    padding: 0 1;
+    background: $panel 55%;
+    color: $accent;
+    text-style: bold;
+}
+
+#category-rail {
+    height: 1fr;
+    background: transparent;
+}
+
+CategoryRailItem {
+    height: 1;
+    padding: 0 1;
+    background: transparent;
+}
+
+CategoryRailItem:hover {
+    background: $panel 60%;
+}
+
 #space-list-pane {
-    width: 38;
-    min-width: 34;
-    max-width: 46;
+    width: 34;
+    min-width: 30;
+    max-width: 40;
     height: 1fr;
     background: $surface;
     border: round $panel;
@@ -158,14 +171,32 @@ ListView > ListItem.--highlight {
 .detail-actions {
     height: auto;
     layout: horizontal;
-    margin: 1 0;
+    margin: 1 0 0 0;
 }
 
 .detail-actions Button {
-    min-width: 11;
+    min-width: 9;
     width: auto;
-    padding: 0 2;
+    padding: 0 1;
     margin-right: 1;
+}
+
+.detail-utility-bar {
+    height: 3;
+    layout: horizontal;
+    align-vertical: middle;
+    margin: 1 0;
+}
+
+.detail-utility-bar Button {
+    min-width: 10;
+    width: auto;
+    padding: 0 1;
+    margin-right: 1;
+}
+
+#select-space-profile {
+    width: 24;
 }
 
 .section-card {
@@ -180,6 +211,105 @@ ListView > ListItem.--highlight {
     color: $primary;
     text-style: bold;
     margin-bottom: 1;
+}
+
+/* Global & Per-Space Settings Layouts */
+#settings-view {
+    height: 1fr;
+    layout: vertical;
+}
+
+#settings-scroll {
+    height: 1fr;
+    padding: 0 1;
+}
+
+#settings-footer {
+    height: 3;
+    layout: horizontal;
+    align-vertical: middle;
+    border-top: solid $panel;
+    padding-top: 0;
+    margin-top: 1;
+}
+
+#settings-footer #gs-status {
+    width: 1fr;
+    height: 100%;
+    content-align: left middle;
+    margin-top: 0;
+}
+
+#settings-footer Button {
+    margin-left: 1;
+}
+
+#space-settings-scroll {
+    height: 1fr;
+}
+
+.settings-grid-row {
+    height: auto;
+    layout: horizontal;
+    margin-bottom: 1;
+}
+
+.settings-col {
+    width: 1fr;
+    height: auto;
+    margin-right: 2;
+}
+
+.settings-col:last-child {
+    margin-right: 0;
+}
+
+.settings-col-narrow {
+    width: 24;
+    height: auto;
+    margin-right: 2;
+}
+
+.settings-row {
+    height: 3;
+    layout: horizontal;
+    align-vertical: middle;
+    margin-bottom: 1;
+}
+
+.settings-row Input {
+    width: 1fr;
+    margin-right: 1;
+}
+
+.settings-row Select {
+    width: 30;
+    margin-right: 1;
+}
+
+.settings-row Button {
+    margin-right: 1;
+}
+
+.settings-quick-row {
+    height: 3;
+    layout: horizontal;
+    align-vertical: middle;
+}
+
+.settings-inline-label {
+    width: auto;
+    padding-right: 1;
+    color: $foreground 70%;
+}
+
+.settings-quick-row Button {
+    margin-right: 1;
+}
+
+#ss-status, #gs-status {
+    height: 1;
+    margin-top: 1;
 }
 
 /* Running Processes Tab */
@@ -307,19 +437,19 @@ ModalScreen {
 }
 
 .modal-dialog {
-    width: 86%;
-    max-width: 112;
-    height: 84%;
-    max-height: 44;
+    width: 90%;
+    max-width: 120;
+    height: 88%;
+    max-height: 46;
     background: $surface;
     border: heavy $primary;
     padding: 1 2;
 }
 
 .modal-dialog-compact {
-    width: 72;
+    width: 78;
     height: auto;
-    max-height: 34;
+    max-height: 38;
     background: $surface;
     border: heavy $primary;
     padding: 1 2;

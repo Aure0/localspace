@@ -1,0 +1,52 @@
+id: f5-tts
+name: "F5-TTS Voice Cloning"
+tagline: "Zero-shot natural voice cloning & speech synthesis from a 5-second reference clip"
+description: |
+  Flow-matching diffusion TTS that captures tone, cadence, and timbre from just 5–10
+  seconds of reference audio with stunning realism. Includes both F5-TTS's full Gradio
+  WebUI (single-speaker & multi-speaker podcast studio) and fast CLI synthesis.
+category: speech
+icon: "🗣"
+tags: ["speech", "tts", "voice-cloning", "f5-tts", "zero-shot", "audio"]
+homepage: "https://github.com/SWivid/F5-TTS"
+repo_url: "https://github.com/SWivid/F5-TTS"
+license: "MIT"
+
+requirements:
+  min_vram_gb: 4
+  recommended_vram_gb: 6
+  min_ram_gb: 8
+  disk_gb: 4
+  cpu_supported: true
+  cpu_fast: false
+  platforms: ["linux", "windows"]
+  system_tools: ["uv", "ffmpeg"]
+
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages: ["torch", "torchvision", "torchaudio"]
+  extra_packages: ["f5-tts>=1.1.0"]
+  verify_command: ["{python}", "-c", "import f5_tts, torch; print('F5-TTS ready · CUDA:', torch.cuda.is_available())"]
+
+models: []
+
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: []
+    low: []
+    medium: []
+    high: []
+    ultra: []
+  modes:
+    webui:
+      kind: webui
+      label: "Launch F5-TTS Studio"
+      description: "Launch F5-TTS Gradio studio for voice cloning and multi-style speech."
+      command: ["{python}", "-m", "f5_tts.infer.infer_gradio", "--host", "{host}", "--port", "{port}"]
+      working_dir: space
+      default_port: 7874
+      ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
+      health_path: "/"

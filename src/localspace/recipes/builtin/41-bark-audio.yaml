@@ -1,0 +1,70 @@
+id: bark-audio
+name: "Bark Generative Audio"
+tagline: "Suno's transformer audio generator for expressive speech, singing, laughter & SFX"
+description: |
+  Generate realistic multilingual speech complete with non-verbal expressions like
+  `[laughter]`, `[sighs]`, `[music]`, `♪ singing ♪`, and sound effects using Suno Bark
+  via HuggingFace Transformers — works cleanly on 4–8GB GPUs and CPUs.
+category: audio
+icon: "🔊"
+tags: ["audio", "bark", "suno", "sfx", "singing", "speech"]
+homepage: "https://github.com/suno-ai/bark"
+repo_url: "https://github.com/suno-ai/bark"
+license: "MIT"
+
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 6
+  min_ram_gb: 8
+  disk_gb: 4
+  cpu_supported: true
+  cpu_fast: false
+  platforms: ["linux", "windows"]
+  system_tools: ["uv"]
+
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages: ["torch"]
+  extra_packages: ["transformers>=4.46.0", "scipy>=1.13.0", "safetensors>=0.4.5"]
+  bundled_runner: "audio_tasks_runner.py"
+  verify_command: ["{python}", "-c", "from transformers import BarkModel; print('Bark Audio ready')"]
+
+models: []
+
+launch:
+  default_mode: terminal
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    terminal:
+      kind: native_runner
+      label: "Generate Bark Audio"
+      description: "Synthesize expressive speech, music, or SFX with inline waveform preview."
+      command: ["{python}", "{runner}", "--task", "bark", "--output-dir", "{output_dir}", "{tier_args}"]
+      working_dir: space
+      output_type: audio
+      inputs:
+        - name: prompt
+          label: "Audio Prompt (supports [laughter], [music], ♪...♪)"
+          type: textarea
+          required: true
+          default: "Hello! [laughs] This is Bark generating expressive speech and sound effects completely locally."
+          flag: "--prompt"
+        - name: model
+          label: "Bark Checkpoint"
+          type: select
+          default: "suno/bark-small"
+          options: ["suno/bark-small", "suno/bark"]
+          flag: "--model"
+        - name: voice
+          label: "Speaker Preset"
+          type: select
+          default: "v2/en_speaker_6"
+          options: ["v2/en_speaker_6", "v2/en_speaker_9", "v2/en_speaker_3", "v2/fr_speaker_1", "v2/de_speaker_3", "v2/es_speaker_2"]
+          flag: "--voice"

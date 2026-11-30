@@ -21,24 +21,33 @@ flowchart TD
     end
 
     subgraph Recipes["Declarative Catalog (localspace.recipes)"]
-        Schema["schema.py\nStrict Pydantic v2 Recipe Models"]
-        Loader["loader.py\n10 Built-ins + ~/.localspace/recipes/*.yaml"]
+        Schema["schema.py\nStrict Pydantic v2 Models · 9 Categories"]
+        Loader["loader.py\n55 Built-ins + Fork/Custom ~/.localspace/recipes/*.yaml"]
+    end
+
+    subgraph Settings["Layered Configuration (localspace.state)"]
+        GlobalCfg["AppConfig\nTheme · CUDA/Torch Overrides · Tokens · Mirrors · Paths"]
+        SpaceCfg["SpaceSettings & LaunchProfiles\nPer-Space Port/Host/Backend/Args/Env/Presets"]
     end
 
     subgraph Engine["Execution Engine (localspace.engine)"]
-        Inst["installer.py\nAtomic uv venv · Torch pinning · Patches · Releases"]
-        Models["models.py\nResumable HF Hub & HTTP Range Model Vault"]
+        Inst["installer.py\nAtomic uv venv · Torch Lock · Patches · Releases"]
+        Models["models.py\nResumable HF Hub/Mirror & HTTP Range Model Vault"]
         Proc["process.py\nCross-platform ProcessSupervisor · Port Allocator"]
         Media["media.py\nTrueColor Half-Block Images · WAV Waveforms"]
     end
 
     User --> System
     User --> Recipes
+    User --> Settings
     User --> Engine
     Compat --> Schema
+    Compat --> Settings
     Inst --> Tool
     Inst --> Compat
+    Inst --> Settings
     Proc --> Models
+    Proc --> Settings
 ```
 
 ---
@@ -47,22 +56,22 @@ flowchart TD
 
 | Package / File | Responsibility |
 |---|---|
-| `src/localspace/http.py` | Resilient HTTP client with exponential-backoff retries, atomic `Range`-resumable streaming downloads, and friendly GitHub/HuggingFace error reporting |
-| `src/localspace/paths.py` | Cross-platform paths (`~/.localspace` or `LOCALSPACE_HOME`), strict `space_id`/`safe_subpath` traversal guards, atomic file writes, venv resolution, and deduplicated managed `PATH` environment |
-| `src/localspace/state.py` | Crash-safe atomic Pydantic persistence for `config.json` and per-Space `state.json` with Python executable integrity checks |
+| `src/localspace/http.py` | Resilient HTTP client with exponential-backoff retries, atomic `Range`-resumable streaming downloads, proxy & `github_token` support, and friendly GitHub/HuggingFace error reporting |
+| `src/localspace/paths.py` | Cross-platform paths (`~/.localspace` or `LOCALSPACE_HOME`), mtime-cached custom `models_dir_override`/`outputs_dir_override`, strict `space_id`/`safe_subpath` traversal guards, atomic file writes, venv resolution, and deduplicated managed `PATH` environment |
+| `src/localspace/state.py` | Crash-safe atomic Pydantic persistence for `AppConfig`, `SpaceSettings`, named `LaunchProfile`s, JSON export/import (secret-redacted), and per-Space `state.json` with Python executable integrity checks |
 | `src/localspace/system/probe.py` | Parallel `ThreadPoolExecutor` system inspection: OS pretty name, streaming `/proc/cpuinfo`, `psutil` RAM, ancestor-safe `disk_usage`, concurrent `nvidia-smi` multi-GPU query + CUDA driver parsing, toolchain detection |
-| `src/localspace/system/compat.py` | Table-driven `ComputePlan` (PyTorch index URL, ONNX package, Blackwell/legacy warnings, VRAM tier) and `CompatibilityReport` |
+| `src/localspace/system/compat.py` | Table-driven `ComputePlan` (honoring `torch_index_override`, `backend_override`, `vram_tier_override`, Blackwell/legacy warnings), `resolve_space_compute_plan()`, and `CompatibilityReport` |
 | `src/localspace/system/toolchain.py` | Zero-sudo streaming low-RAM atomic bootstrapper for `uv` and portable `ffmpeg`/`ffprobe` |
 | `src/localspace/system/telemetry.py` | `slots=True` lightweight sampler tracking CPU, RAM, and primary highest-VRAM NVIDIA GPU with resettable cache |
-| `src/localspace/recipes/schema.py` | Strict Pydantic v2 schema enforcing safe `space_id` slugs for `Recipe`, `InstallSpec`, `PatchRule`, `GitHubReleaseSpec`, `ModelSpec`, `InputFieldSpec`, `LaunchModeSpec` |
-| `src/localspace/recipes/loader.py` | Process-cached built-in YAML recipes overlaid with fresh user recipes from `~/.localspace/recipes/`, bounded URL import, and atomic scaffolding |
-| `src/localspace/engine/installer.py` | Atomic multi-step installer with PyTorch version constraint locking (`.localspace-torch-constraints.txt`), PEP 503 requirements filtering, zip-slip-safe streaming extraction, staging swaps, auto-patching, `--no-build-isolation` self-heal retry, and verification |
-| `src/localspace/engine/models.py` | Shared Local Model Vault with fast `os.scandir` sizing, `select_model_for_space()`, `huggingface_hub` & resumable HTTP `Range` downloads |
-| `src/localspace/engine/process.py` | Async `ProcessSupervisor` with per-space launch locks, Windows-safe free-port probing, regex & HTTP health readiness detection, concurrent `stop_all`, and non-blocking cross-platform process-tree termination |
+| `src/localspace/recipes/schema.py` | Strict Pydantic v2 schema covering 9 categories (`llm`, `image`, `vision`, `video`, `speech`, `audio`, `3d`, `ocr`, `agents`), `PatchRule`, `GitHubReleaseSpec` (archives & single binaries), `ModelSpec`, `InputFieldSpec`, and `LaunchModeSpec` |
+| `src/localspace/recipes/loader.py` | Process-cached 55 built-in YAML recipes overlaid with fresh user recipes from `~/.localspace/recipes/`, 1-click `fork_recipe()`, bounded URL import, and atomic scaffolding |
+| `src/localspace/engine/installer.py` | Atomic multi-step installer with PyTorch version constraint locking (`.localspace-torch-constraints.txt`), per-Space Python/Git/pip overrides, PEP 503 requirements filtering, zip-slip-safe streaming extraction, single-binary GitHub releases, staging swaps, auto-patching, `--no-build-isolation` self-heal retry, and verification |
+| `src/localspace/engine/models.py` | Shared Local Model Vault with fast `os.scandir` sizing, `select_model_for_space()` (honoring pinned default models), custom `HF_ENDPOINT` mirror support, and resumable HTTP `Range` downloads |
+| `src/localspace/engine/process.py` | Async `ProcessSupervisor` layering Global + Recipe + Per-Space + LaunchProfile env/args/host/port, template expansion in `launch.env`, per-space launch locks, Windows-safe free-port probing, optional `auto_open_browser`, regex & HTTP health readiness detection, concurrent `stop_all`, and non-blocking cross-platform process-tree termination |
 | `src/localspace/engine/media.py` | Resize-first 24-bit TrueColor Unicode half-block (`▀`) image renderer (<1 ms on 4K images) and strided `array('h')` WAV waveform renderer |
-| `src/localspace/runners/` | Self-contained helper scripts copied into hybrid Spaces (`faster_whisper_runner.py`, `kokoro_tts_runner.py`, `demucs_runner.py`, `upscale_cutout_runner.py`) emitting `LOCALSPACE_OUTPUT:<path>` markers |
-| `src/localspace/tui/` | Full Textual 8.x application: 3 themes (`tokyo-night`, `catppuccin-mocha`, `high-contrast`), 4 main tabs, and 4 interactive modals (`InstallModal`, `RunnerModal`, `ChatModal`, `HelpModal`) |
-| `src/localspace/cli/` | Typer + Rich CLI mirroring all TUI operations for terminal power users and scripting |
+| `src/localspace/runners/` | 10 self-contained domain runners (`faster_whisper`, `kokoro_tts`, `demucs`, `upscale_cutout`, `transformers_chat`, `diffusers_studio`, `vision_tasks`, `audio_tasks`, `ocr`, `agent`) emitting `LOCALSPACE_OUTPUT:<path>` markers |
+| `src/localspace/tui/` | Full Textual 8.x application: 3 themes (`tokyo-night`, `catppuccin-mocha`, `high-contrast`), 5 tabs including the 3-pane Category Rail browser & Global `SettingsView`, and 5 interactive modals (`InstallModal`, `RunnerModal`, `ChatModal`, `SpaceSettingsModal`, `HelpModal`) |
+| `src/localspace/cli/` | Typer + Rich CLI mirroring all TUI operations (`doctor`, `list --grouped`, `info`, `favorite`, `install`, `run --profile`, `uninstall`, `config`, `models`, `recipes`) |
 
 ---
 
@@ -105,4 +114,4 @@ Every `python_git` / `python_pkg` Space follows a strict 6-stage pipeline engine
 5. **Filtered Requirements + Self-Heal Retry:** Generates `.localspace-<reqs>.txt` stripping `skip_packages` and hardcoded PyTorch index lines, then runs `uv pip install` with `--extra-index-url <torch_index_url> --index-strategy unsafe-best-match`. If a package fails due to build isolation (e.g. a C/CUDA extension expecting `torch` at build time), automatically retries with `--no-build-isolation`. Supports `editable_no_deps` for repos whose `pyproject.toml` hardcodes a single CUDA build (such as ACE-Step 1.5).
 6. **Post-Install Smoke Test Verification:** Runs `verify_command` inside the isolated environment to confirm imports and CUDA visibility before marking `state.json` as `installed` and `verified: true`.
 
-For `github_release` Spaces (e.g. `llama-cpp`), the installer queries GitHub Releases, dynamically selects the highest CUDA build `<= driver_cuda_version` (or CPU build), fetches any matching companion `cudart-*` archive, extracts executables and shared libraries side-by-side (configuring `LD_LIBRARY_PATH` on Linux), and verifies `--version`.
+For `github_release` Spaces (e.g. `llama-cpp` archives or `koboldcpp` single-file executables), the installer queries GitHub Releases, supports declarative per-platform `asset_patterns` and `single_binary: true`, dynamically selects the highest CUDA build `<= driver_cuda_version` (or CPU build), fetches any matching companion `cudart-*` archive, stages executables and shared libraries atomically (configuring `LD_LIBRARY_PATH` on Linux), and verifies `--version`.

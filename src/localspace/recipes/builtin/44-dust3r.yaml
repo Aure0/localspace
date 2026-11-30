@@ -1,0 +1,55 @@
+id: dust3r
+name: "DUSt3R 3D Reconstruction"
+tagline: "Turn 2+ ordinary photos into dense 3D point clouds, meshes & camera poses"
+description: |
+  NAVER Labs Europe's geometric 3D reconstruction breakthrough! Drop two or more uncalibrated
+  photos of any room or object and DUSt3R estimates camera intrinsics, poses, and an
+  interactive 3D GLB point-cloud reconstruction automatically.
+category: 3d
+icon: "📐"
+tags: ["3d", "photogrammetry", "point-cloud", "dust3r", "reconstruction", "naver"]
+homepage: "https://dust3r.europe.naverlabs.com"
+repo_url: "https://github.com/naver/dust3r"
+license: "CC-BY-NC-SA-4.0"
+
+requirements:
+  min_vram_gb: 4
+  recommended_vram_gb: 8
+  min_ram_gb: 12
+  disk_gb: 6
+  cpu_supported: true
+  cpu_fast: false
+  platforms: ["linux", "windows"]
+  system_tools: ["uv", "git"]
+
+install:
+  strategy: python_git
+  python_version: "3.11"
+  git_repo: "https://github.com/naver/dust3r.git"
+  torch_required: true
+  torch_packages: ["torch", "torchvision"]
+  requirements_files: ["requirements.txt"]
+  skip_packages: ["torch", "torchvision", "torchaudio"]
+  extra_packages: ["huggingface-hub", "roma", "gradio>=4.44.0", "trimesh", "scipy", "matplotlib", "pyglet<2"]
+  verify_command: ["{python}", "-c", "import torch, trimesh, gradio; print('DUSt3R ready')"]
+
+models: []
+
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: "Launch DUSt3R 3D UI"
+      description: "Launch DUSt3R's multi-view photo-to-3D Gradio studio."
+      command: ["{python}", "{repo}/demo.py", "--model_name", "naver/DUSt3R_ViTLarge_BaseDecoder_512_dpt", "--server_name", "{host}", "--server_port", "{port}", "{tier_args}"]
+      working_dir: repo
+      default_port: 7878
+      ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
+      health_path: "/"

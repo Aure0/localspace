@@ -10,10 +10,10 @@ from rich.text import Text
 
 from localspace import __version__
 from localspace.engine.models import is_model_downloaded
-from localspace.paths import get_home
-from localspace.recipes.loader import CATEGORY_META
+from localspace.paths import get_config_file, get_home, get_models_dir, get_outputs_dir
+from localspace.recipes.loader import CATEGORY_META, CATEGORY_ORDER
 from localspace.recipes.schema import Recipe
-from localspace.state import SpaceInstallState
+from localspace.state import AppConfig, SpaceInstallState, SpaceSettings
 from localspace.system.compat import CompatibilityReport, ComputePlan
 from localspace.system.probe import SystemProfile
 
@@ -91,13 +91,84 @@ def render_doctor(profile: SystemProfile, plan: ComputePlan) -> None:
     console.print(tools_tbl)
 
 
+def _add_space_rows(
+    tbl: Table,
+    recipes: list[Recipe],
+    states: dict[str, SpaceInstallState],
+    compats: dict[str, CompatibilityReport],
+    config: AppConfig | None = None,
+    include_category: bool = True,
+) -> None:
+    favs = config.favorite_ids() if config else set()
+    for rec in recipes:
+        st = states[rec.id]
+        comp = compats[rec.id]
+        ss = config.get_space_settings(rec.id) if config else SpaceSettings()
+        cat_label, cat_icon = CATEGORY_META.get(rec.category, (rec.category, "✦"))
+        cstyle = COMPAT_CLI_COLORS.get(comp.level, "white")
+        status_str = {
+            "installed": "[bold green]✓ Installed[/bold green]",
+            "broken": "[bold red]! Repair[/bold red]",
+            "installing": "[yellow]… Installing[/yellow]",
+        }.get(st.status, "[dim]○ Available[/dim]")
+        modes = ", ".join(rec.launch.modes.keys())
+        star = "[bold yellow]★ [/bold yellow]" if rec.id in favs else ""
+        gear = " [cyan]⚙[/cyan]" if ss.has_overrides() else ""
+        title_cell = f"{star}{rec.icon} [bold]{rec.name}[/bold]{gear}\n[dim]{rec.tagline}[/dim]"
+        if include_category:
+            tbl.add_row(
+                rec.id,
+                title_cell,
+                f"{cat_icon} {cat_label}",
+                Text(f"{comp.badge_icon} {comp.badge_label}", style=cstyle),
+                status_str,
+                modes,
+            )
+        else:
+            tbl.add_row(
+                rec.id,
+                title_cell,
+                Text(f"{comp.badge_icon} {comp.badge_label}", style=cstyle),
+                status_str,
+                modes,
+            )
+
+
 def render_spaces_table(
     recipes: list[Recipe],
     states: dict[str, SpaceInstallState],
     compats: dict[str, CompatibilityReport],
+    config: AppConfig | None = None,
+    grouped: bool = False,
 ) -> None:
+    if grouped:
+        by_cat: dict[str, list[Recipe]] = {}
+        for r in recipes:
+            by_cat.setdefault(r.category, []).append(r)
+        for cat in CATEGORY_ORDER:
+            items = by_cat.get(cat)
+            if not items:
+                continue
+            cat_label, cat_icon = CATEGORY_META.get(cat, (cat.title(), "✦"))
+            tbl = Table(
+                title=f"{cat_icon} {cat_label} ({len(items)})",
+                box=box.ROUNDED,
+                border_style="#7aa2f7",
+                header_style="bold cyan",
+                expand=True,
+            )
+            tbl.add_column("ID", style="bold cyan", no_wrap=True)
+            tbl.add_column("Space", ratio=3)
+            tbl.add_column("Compatibility", no_wrap=True)
+            tbl.add_column("Status", no_wrap=True)
+            tbl.add_column("Modes", style="dim", no_wrap=True)
+            _add_space_rows(tbl, items, states, compats, config=config, include_category=False)
+            console.print(tbl)
+        console.print(f"[dim]Showing {len(recipes)} Space(s) across {len(by_cat)} category(ies).[/dim]")
+        return
+
     tbl = Table(
-        title="✦ LocalSpace Curated Catalog",
+        title=f"✦ LocalSpace Curated Catalog ({len(recipes)} Spaces)",
         box=box.ROUNDED,
         border_style="#7aa2f7",
         header_style="bold cyan",
@@ -109,27 +180,7 @@ def render_spaces_table(
     tbl.add_column("Compatibility", no_wrap=True)
     tbl.add_column("Status", no_wrap=True)
     tbl.add_column("Modes", style="dim", no_wrap=True)
-
-    for rec in recipes:
-        st = states[rec.id]
-        comp = compats[rec.id]
-        cat_label, cat_icon = CATEGORY_META.get(rec.category, (rec.category, "✦"))
-        cstyle = COMPAT_CLI_COLORS.get(comp.level, "white")
-        status_str = {
-            "installed": "[bold green]✓ Installed[/bold green]",
-            "broken": "[bold red]! Repair[/bold red]",
-            "installing": "[yellow]… Installing[/yellow]",
-        }.get(st.status, "[dim]○ Available[/dim]")
-        modes = ", ".join(rec.launch.modes.keys())
-        tbl.add_row(
-            rec.id,
-            f"{rec.icon} [bold]{rec.name}[/bold]\n[dim]{rec.tagline}[/dim]",
-            f"{cat_icon} {cat_label}",
-            Text(f"{comp.badge_icon} {comp.badge_label}", style=cstyle),
-            status_str,
-            modes,
-        )
-
+    _add_space_rows(tbl, recipes, states, compats, config=config, include_category=True)
     console.print(tbl)
 
 
@@ -138,8 +189,12 @@ def render_space_info(
     state: SpaceInstallState,
     compat: CompatibilityReport,
     plan: ComputePlan,
+    config: AppConfig | None = None,
 ) -> None:
     cat_label, cat_icon = CATEGORY_META.get(recipe.category, (recipe.category, "✦"))
+    ss = config.get_space_settings(recipe.id) if config else SpaceSettings()
+    eff = ss.resolve()
+
     grid = Table.grid(padding=(0, 2))
     grid.add_column(style="bold cyan", width=20)
     grid.add_column()
@@ -155,11 +210,35 @@ def render_space_info(
         f"VRAM min {recipe.requirements.min_vram_gb:.0f}GB / rec {recipe.requirements.recommended_vram_gb:.0f}GB · "
         f"RAM {recipe.requirements.min_ram_gb:.0f}GB · Disk ~{recipe.requirements.disk_gb:.0f}GB",
     )
+    combined = [*compat.resolved_args, *eff.extra_args]
     grid.add_row(
-        "Auto-Tuned Flags",
-        " ".join(compat.resolved_args) if compat.resolved_args else "(default optimal flags)",
+        "Effective Flags",
+        " ".join(combined) if combined else "(default optimal flags)",
     )
-    grid.add_row("Install Strategy", f"{recipe.install.strategy} (Python {recipe.install.python_version})" if recipe.install.strategy != "github_release" else "Prebuilt GitHub Release")
+    py_ver = eff.python_version_override or recipe.install.python_version
+    grid.add_row(
+        "Install Strategy",
+        f"{recipe.install.strategy} (Python {py_ver})"
+        if recipe.install.strategy != "github_release"
+        else "Prebuilt GitHub Release",
+    )
+    if ss.has_overrides() or ss.favorite:
+        bits = []
+        if ss.favorite:
+            bits.append("★ Favorite")
+        if eff.profile_name:
+            bits.append(f"profile={eff.profile_name}")
+        if eff.backend_override != "auto":
+            bits.append(f"backend={eff.backend_override}")
+        if eff.vram_tier_override != "auto":
+            bits.append(f"vram_tier={eff.vram_tier_override}")
+        if eff.port:
+            bits.append(f"port={eff.port}")
+        if eff.host:
+            bits.append(f"host={eff.host}")
+        if eff.env:
+            bits.append(f"{len(eff.env)} custom env var(s)")
+        grid.add_row("Space Settings", Text(" · ".join(bits), style="bold magenta"))
     if recipe.repo_url:
         grid.add_row("Repository", recipe.repo_url)
     grid.add_row("Description", recipe.description.strip())
@@ -181,11 +260,136 @@ def render_space_info(
         mtbl.add_column("Status")
         for m in recipe.models:
             dl = is_model_downloaded(recipe.id, m)
-            rec_tag = " [bold yellow]★ Recommended[/bold yellow]" if m.id == compat.recommended_model_id else ""
+            tag = ""
+            if eff.default_model_id == m.id:
+                tag = " [bold magenta]⚙ Pinned Default[/bold magenta]"
+            elif m.id == compat.recommended_model_id:
+                tag = " [bold yellow]★ Recommended[/bold yellow]"
             mtbl.add_row(
                 m.id,
-                m.name + rec_tag,
+                m.name + tag,
                 f"{m.size_gb:.2f} GB",
                 "[bold green]✓ Ready[/bold green]" if dl else "[dim]Not downloaded[/dim]",
             )
         console.print(mtbl)
+
+
+def render_global_config(config: AppConfig, show_secrets: bool = False) -> None:
+    """Render Global Settings & customized per-Space overview cleanly."""
+    tbl = Table(
+        title=f"⚙ LocalSpace Global Settings ({get_config_file()})",
+        box=box.ROUNDED,
+        border_style="#7aa2f7",
+        expand=True,
+    )
+    tbl.add_column("Key", style="bold cyan", no_wrap=True)
+    tbl.add_column("Value")
+    tbl.add_column("Notes", style="dim")
+
+    def _secret(v: str | None) -> str:
+        if not v:
+            return "[dim](not set)[/dim]"
+        return v if show_secrets else f"{v[:4]}••••{v[-2:]}" if len(v) > 8 else "••••••"
+
+    rows = [
+        ("theme", config.theme, "tokyo-night | catppuccin-mocha | high-contrast"),
+        ("default_sort", config.default_sort, "category | fit | name | installed"),
+        ("default_fit_filter", config.default_fit_filter, "all | runs_great | cpu_friendly | compatible"),
+        ("telemetry_interval_sec", str(config.telemetry_interval_sec), "Live CPU/RAM/GPU refresh cadence"),
+        ("default_host", config.default_host, "Default WebUI bind address"),
+        ("auto_open_browser", str(config.auto_open_browser), "Open browser automatically when WebUI is ready"),
+        ("auto_download_default_model", str(config.auto_download_default_model), "Auto-fetch default GGUF/model on launch"),
+        ("prefer_cpu", str(config.prefer_cpu), "Force CPU backend globally"),
+        ("torch_index_override", config.torch_index_override, "auto | cu128 | cu126 | cu124 | cu121 | cu118 | cpu"),
+        ("cuda_visible_devices", config.cuda_visible_devices or "(auto)", "Multi-GPU selector (e.g. 0 or 0,1)"),
+        ("models_dir_override", config.models_dir_override or f"(default: {get_models_dir()})", "Local Model Vault location"),
+        ("outputs_dir_override", config.outputs_dir_override or f"(default: {get_outputs_dir()})", "Generated media output location"),
+        ("huggingface_token", _secret(config.huggingface_token), "HF_TOKEN for gated checkpoints"),
+        ("github_token", _secret(config.github_token), "GITHUB_TOKEN for higher API rate limits"),
+        ("hf_endpoint", config.hf_endpoint or "(default: https://huggingface.co)", "Custom HF Hub mirror"),
+        ("http_proxy", config.http_proxy or "(none)", "HTTP/HTTPS proxy URL"),
+    ]
+    for k, v, note in rows:
+        tbl.add_row(k, v, note)
+    console.print(tbl)
+
+    if config.space_settings:
+        stbl = Table(title="Per-Space Customizations & Favorites", box=box.SIMPLE_HEAVY, expand=True)
+        stbl.add_column("Space ID", style="bold cyan")
+        stbl.add_column("Fav")
+        stbl.add_column("Active Profile")
+        stbl.add_column("Overrides")
+        for sid, ss in sorted(config.space_settings.items()):
+            bits = []
+            if ss.backend_override != "auto":
+                bits.append(f"backend={ss.backend_override}")
+            if ss.vram_tier_override != "auto":
+                bits.append(f"tier={ss.vram_tier_override}")
+            if ss.port:
+                bits.append(f"port={ss.port}")
+            if ss.host:
+                bits.append(f"host={ss.host}")
+            if ss.default_model_id:
+                bits.append(f"model={ss.default_model_id}")
+            if ss.extra_args:
+                bits.append(f"args={len(ss.extra_args)}")
+            if ss.env:
+                bits.append(f"env={len(ss.env)}")
+            if ss.profiles:
+                bits.append(f"profiles={len(ss.profiles)}")
+            stbl.add_row(
+                sid,
+                "[bold yellow]★[/bold yellow]" if ss.favorite else "[dim]-[/dim]",
+                ss.active_profile or "[dim]base[/dim]",
+                ", ".join(bits) or "[dim]-[/dim]",
+            )
+        console.print(stbl)
+
+
+def render_space_settings(space_id: str, ss: SpaceSettings) -> None:
+    """Render full per-Space settings and saved Launch Profiles."""
+    tbl = Table(
+        title=f"⚙ Space Settings: {space_id}",
+        box=box.ROUNDED,
+        border_style="#7aa2f7",
+        expand=True,
+    )
+    tbl.add_column("Setting", style="bold cyan", width=26)
+    tbl.add_column("Value")
+    tbl.add_row("favorite", "★ Yes" if ss.favorite else "No")
+    tbl.add_row("active_profile", ss.active_profile or "(none — base settings)")
+    tbl.add_row("backend_override", ss.backend_override)
+    tbl.add_row("vram_tier_override", ss.vram_tier_override)
+    tbl.add_row("port", str(ss.port) if ss.port else "(recipe default)")
+    tbl.add_row("host", ss.host or "(inherit global)")
+    tbl.add_row("default_model_id", ss.default_model_id or "(auto)")
+    tbl.add_row("extra_args", " ".join(ss.extra_args) if ss.extra_args else "(none)")
+    tbl.add_row(
+        "env",
+        "\n".join(f"{k}={v}" for k, v in ss.env.items()) if ss.env else "(none)",
+    )
+    tbl.add_row("python_version_override", ss.python_version_override or "(recipe default)")
+    tbl.add_row("git_ref_override", ss.git_ref_override or "(recipe default)")
+    tbl.add_row("extra_pip_packages", ", ".join(ss.extra_pip_packages) if ss.extra_pip_packages else "(none)")
+    tbl.add_row("output_dir_override", ss.output_dir_override or "(default)")
+    tbl.add_row(
+        "auto_open_browser",
+        "inherit" if ss.auto_open_browser is None else str(ss.auto_open_browser),
+    )
+    console.print(tbl)
+
+    if ss.profiles:
+        ptbl = Table(title="Saved Launch Profiles", box=box.SIMPLE_HEAVY, expand=True)
+        ptbl.add_column("Profile", style="bold yellow")
+        ptbl.add_column("Backend / Tier")
+        ptbl.add_column("Model / Port")
+        ptbl.add_column("Extra Args & Env")
+        for pname, prof in sorted(ss.profiles.items()):
+            mark = " (ACTIVE)" if ss.active_profile == pname else ""
+            ptbl.add_row(
+                pname + mark,
+                f"{prof.backend_override} / {prof.vram_tier_override}",
+                f"{prof.model_id or 'auto'} · port {prof.port or 'auto'}",
+                f"{' '.join(prof.extra_args) or '-'} | {len(prof.env)} env",
+            )
+        console.print(ptbl)

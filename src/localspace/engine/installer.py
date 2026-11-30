@@ -33,7 +33,7 @@ from localspace.paths import (
 )
 from localspace.recipes.schema import GitHubReleaseSpec, PatchRule, Recipe
 from localspace.state import SpaceInstallState, load_space_state, save_space_state
-from localspace.system.compat import ComputePlan, resolve_compute_plan
+from localspace.system.compat import ComputePlan
 from localspace.system.probe import SystemProfile
 from localspace.system.toolchain import ensure_system_tools, ensure_uv
 
@@ -164,9 +164,27 @@ def select_github_release_assets(
     os_family: str,
     arch: str,
     plan: ComputePlan,
+    spec: GitHubReleaseSpec | None = None,
 ) -> tuple[dict, dict | None]:
-    """Select the best main binary archive + optional CUDA runtime archive from GitHub release assets."""
+    """Select the best main binary archive/executable + optional CUDA runtime archive."""
     names_map = {a["name"]: a for a in assets if "name" in a and "browser_download_url" in a}
+
+    # 0. Explicit per-platform asset_patterns declared in recipe (e.g., LostRuins/koboldcpp)
+    if spec and spec.asset_patterns:
+        pattern_keys = (
+            [f"{os_family}_{plan.backend}_{arch}", f"{os_family}_{plan.backend}", f"{os_family}_cpu", os_family]
+            if plan.backend == "cuda"
+            else [f"{os_family}_cpu_{arch}", f"{os_family}_cpu", os_family]
+        )
+        for pkey in pattern_keys:
+            pat = spec.asset_patterns.get(pkey)
+            if not pat:
+                continue
+            rx = re.compile(pat, re.IGNORECASE)
+            matched = [asset for name, asset in names_map.items() if rx.fullmatch(name)]
+            if matched:
+                return matched[0], None
+
     arch_tokens = ("arm64", "aarch64") if arch == "arm64" else ("x64", "x86_64", "amd64")
 
     def _matches_os_arch(name: str) -> bool:
@@ -322,9 +340,9 @@ def _install_github_release(
     tag = chosen_release["tag_name"]
     log(f"Selected upstream release {spec.repo} @ {tag}")
     main_asset, companion_asset = select_github_release_assets(
-        chosen_release["assets"], profile.os_family, profile.arch, plan
+        chosen_release["assets"], profile.os_family, profile.arch, plan, spec=spec
     )
-    log(f"Matched binary archive: {main_asset['name']}")
+    log(f"Matched release asset: {main_asset['name']}")
     if companion_asset:
         log(f"Matched CUDA runtime archive: {companion_asset['name']}")
 
@@ -334,6 +352,7 @@ def _install_github_release(
         shutil.rmtree(staging_dir, ignore_errors=True)
     staging_dir.mkdir(parents=True, exist_ok=True)
 
+    exe_name = f"{spec.binary_name}.exe" if is_windows() else spec.binary_name
     try:
         if progress:
             progress(2, 4, f"Downloading {main_asset['name']}")
@@ -341,7 +360,14 @@ def _install_github_release(
             tmp_path = Path(tmp)
             main_file = tmp_path / main_asset["name"]
             _download_with_log(main_asset["browser_download_url"], main_file, log)
-            _extract_archive_flat(main_file, staging_dir)
+            is_archive = main_file.name.lower().endswith((".tar.gz", ".tgz", ".zip"))
+            if spec.single_binary or not is_archive:
+                staged_binary = staging_dir / exe_name
+                shutil.copy2(main_file, staged_binary)
+                if not is_windows():
+                    staged_binary.chmod(staged_binary.stat().st_mode | stat.S_IEXEC)
+            else:
+                _extract_archive_flat(main_file, staging_dir)
 
             if companion_asset:
                 if progress:
@@ -350,7 +376,6 @@ def _install_github_release(
                 _download_with_log(companion_asset["browser_download_url"], comp_file, log)
                 _extract_archive_flat(comp_file, staging_dir)
 
-        exe_name = f"{spec.binary_name}.exe" if is_windows() else spec.binary_name
         staged_binary = staging_dir / exe_name
         if not staged_binary.exists():
             for cand in staging_dir.iterdir():
@@ -358,7 +383,7 @@ def _install_github_release(
                     staged_binary = cand
                     break
         if not staged_binary.exists():
-            raise InstallError(f"Expected binary '{exe_name}' was not found inside downloaded archive.")
+            raise InstallError(f"Expected binary '{exe_name}' was not found inside downloaded release.")
 
         # Atomically swap staged binaries into bin_dir so failures never clobber a working install
         if bin_dir.exists():
@@ -430,6 +455,15 @@ def _install_python_space(
     log: Callable[[str], None],
     progress_cb: ProgressCallback | None,
 ) -> None:
+    from localspace.state import load_config
+
+    cfg = load_config()
+    eff = cfg.get_space_settings(recipe.id).resolve()
+    global_env = cfg.global_env_overrides()
+
+    python_ver = eff.python_version_override or recipe.install.python_version
+    git_ref = eff.git_ref_override or recipe.install.git_ref
+
     total_steps = 6
     uv_exe = ensure_uv(log)
     venv_dir = get_space_venv_dir(recipe.id)
@@ -441,7 +475,7 @@ def _install_python_space(
     if recipe.install.strategy == "python_git":
         if not recipe.install.git_repo:
             raise InstallError("python_git recipe is missing git_repo.")
-        env_git = build_managed_env()
+        env_git = build_managed_env(extra=global_env)
         if repo_dir.exists() and (repo_dir / ".git").exists():
             log(f"Updating existing repository at {repo_dir}...")
             _run_stream(["git", "pull", "--ff-only"], cwd=repo_dir, env=env_git, log=log)
@@ -449,8 +483,8 @@ def _install_python_space(
             if repo_dir.exists():
                 shutil.rmtree(repo_dir)
             cmd = ["git", "clone", "--depth", "1"]
-            if recipe.install.git_ref:
-                cmd.extend(["--branch", recipe.install.git_ref])
+            if git_ref:
+                cmd.extend(["--branch", git_ref])
             cmd.extend([recipe.install.git_repo, str(repo_dir)])
             rc = _run_stream(cmd, cwd=space_dir, env=env_git, log=log)
             if rc != 0:
@@ -461,27 +495,27 @@ def _install_python_space(
 
     # Step 2: Provision isolated Python via uv
     if progress_cb:
-        progress_cb(2, total_steps, f"Creating isolated Python {recipe.install.python_version} venv")
-    env_uv = build_managed_env()
+        progress_cb(2, total_steps, f"Creating isolated Python {python_ver} venv")
+    env_uv = build_managed_env(extra=global_env)
     if not venv_dir.exists() or not get_venv_python(venv_dir).exists():
         rc = _run_stream(
-            [str(uv_exe), "venv", str(venv_dir), "--python", recipe.install.python_version, "--seed"],
+            [str(uv_exe), "venv", str(venv_dir), "--python", python_ver, "--seed"],
             cwd=space_dir,
             env=env_uv,
             log=log,
         )
         if rc != 0:
             raise InstallError(
-                f"Failed to create Python {recipe.install.python_version} virtual environment."
+                f"Failed to create Python {python_ver} virtual environment."
             )
     venv_python = get_venv_python(venv_dir)
     state.venv_path = str(venv_dir)
-    state.python_version = recipe.install.python_version
+    state.python_version = python_ver
 
     # Step 3: Install hardware-matched PyTorch & ONNX Runtime FIRST
     if progress_cb:
         progress_cb(3, total_steps, f"Installing {compute_plan.backend.upper()} runtime libraries")
-    env_venv = build_managed_env(venv_dir=venv_dir)
+    env_venv = build_managed_env(extra=global_env, venv_dir=venv_dir)
     torch_constraints: Path | None = None
     if recipe.install.torch_required:
         torch_pkgs = [
@@ -546,6 +580,9 @@ def _install_python_space(
 
     if recipe.install.extra_packages:
         install_args.extend(recipe.install.extra_packages)
+    if eff.extra_pip_packages:
+        log(f"  Adding user-configured extra pip packages: {', '.join(eff.extra_pip_packages)}")
+        install_args.extend(eff.extra_pip_packages)
 
     if install_args:
         base_pip = [str(uv_exe), "pip", "install", "--python", str(venv_python)]
@@ -623,7 +660,11 @@ def install_space(
 ) -> SpaceInstallState:
     """Install a Local Space end-to-end with hardware-matched packages and verification."""
     ensure_base_dirs()
-    compute_plan = plan or resolve_compute_plan(profile, force_cpu=force_cpu)
+    from localspace.state import load_config
+    from localspace.system.compat import resolve_space_compute_plan
+
+    cfg = load_config()
+    compute_plan = plan or resolve_space_compute_plan(profile, cfg, recipe.id, force_cpu=force_cpu)
 
     log_file = get_logs_dir() / f"install-{recipe.id}.log"
     with log_file.open("w", encoding="utf-8") as log_fh:

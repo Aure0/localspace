@@ -1,0 +1,52 @@
+id: iopaint
+name: "IOPaint (LaMa & Inpaint)"
+tagline: "Local AI magic eraser, object removal, outpainting & PowerPaint WebUI"
+description: |
+  The best open-source local image inpainting & object removal studio (formerly Lama Cleaner).
+  Erase watermarks, photobombers, or text instantaneously with LaMa (runs blazing fast even
+  on CPU!), or switch to PowerPaint / BrushNet / SDXL inpainting when you have a GPU.
+category: vision
+icon: "🧹"
+tags: ["vision", "inpainting", "lama", "eraser", "cleanup", "edit"]
+homepage: "https://github.com/Sanster/IOPaint"
+repo_url: "https://github.com/Sanster/IOPaint"
+license: "Apache-2.0"
+
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 4
+  min_ram_gb: 6
+  disk_gb: 3
+  cpu_supported: true
+  cpu_fast: true
+  platforms: ["linux", "windows"]
+  system_tools: ["uv"]
+
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages: ["torch", "torchvision"]
+  extra_packages: ["iopaint>=1.5.0"]
+  verify_command: ["{python}", "-c", "import iopaint, torch; print('IOPaint ready · CUDA:', torch.cuda.is_available())"]
+
+models: []
+
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu", "--model", "lama"]
+    low: ["--device", "cuda", "--model", "lama", "--low-mem"]
+    medium: ["--device", "cuda", "--model", "lama"]
+    high: ["--device", "cuda", "--model", "lama"]
+    ultra: ["--device", "cuda", "--model", "lama"]
+  modes:
+    webui:
+      kind: webui
+      label: "Launch IOPaint Editor"
+      description: "Start IOPaint's browser-based magic eraser and inpainting editor."
+      command: ["{python}", "-m", "iopaint", "start", "--host", "{host}", "--port", "{port}", "{tier_args}"]
+      working_dir: space
+      default_port: 8081
+      ready_pattern: "Uvicorn running on|http://|Starting"
+      health_path: "/"

@@ -1,48 +1,90 @@
-"""Interactive Textual Pilot tests for the LocalSpace TUI."""
+"""Interactive Textual Pilot tests for the LocalSpace v0.2 3-Pane TUI & Settings."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
 import pytest
-from textual.widgets import ListView, TabbedContent
+from textual.widgets import Input, ListView, Select, TabbedContent
 
+from localspace.state import load_config
 from localspace.tui.app import LocalSpaceApp
-from localspace.tui.screens import HelpModal
+from localspace.tui.screens import HelpModal, SpaceSettingsModal
+from localspace.tui.widgets import CategoryRail
 
 
 @pytest.mark.asyncio
-async def test_tui_mounts_catalog_filters_tabs_themes_and_help(
+async def test_tui_3pane_catalog_categories_favorites_settings_and_tabs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("LOCALSPACE_HOME", str(tmp_path / "home"))
     app = LocalSpaceApp()
-    async with app.run_test(size=(132, 38)) as pilot:
-        await pilot.pause(0.2)
+    async with app.run_test(size=(140, 40)) as pilot:
+        await pilot.pause(0.25)
 
-        # All 10 starter Spaces appear in the catalog ListView
+        # All 55 curated Spaces appear in the catalog ListView
         lv = app.query_one("#space-list", ListView)
-        assert len(lv.children) == 10
+        assert len(lv.children) == 55
 
-        # Filter by category button
-        await pilot.click("#cat-llm")
-        await pilot.pause(0.1)
+        # Category Rail lists 3 special filters + 9 categories = 12 rows
+        rail = app.query_one("#category-rail", CategoryRail)
+        assert len(rail.children) == 12
+
+        # Switch category via CategoryRail -> LLMs & Chat (index 3)
+        rail.index = 3
+        await pilot.pause(0.15)
+        assert len(lv.children) == 6
+
+        # Switch category -> Docs & OCR (index 10)
+        rail.index = 10
+        await pilot.pause(0.15)
+        assert len(lv.children) == 5
+
+        # Back to All Spaces (index 0)
+        rail.index = 0
+        await pilot.pause(0.15)
+        assert len(lv.children) == 55
+
+        # Toggle Favorite via 'f' shortcut and verify Favorites rail filter shows 1 Space
+        await pilot.press("f")
+        await pilot.pause(0.15)
+        rail.index = 1  # ★ Favorites
+        await pilot.pause(0.15)
         assert len(lv.children) == 1
 
-        # Back to All
-        await pilot.click("#cat-all")
-        await pilot.pause(0.1)
-        assert len(lv.children) == 10
+        # Back to All Spaces and test Fit Filter
+        rail.index = 0
+        await pilot.pause(0.15)
+        fit_sel = app.query_one("#fit-filter", Select)
+        fit_sel.value = "cpu_friendly"
+        await pilot.pause(0.15)
+        assert 15 <= len(lv.children) < 55
+        fit_sel.value = "all"
+        await pilot.pause(0.15)
+        assert len(lv.children) == 55
 
-        # Toggle Installed Only filter on and back off
-        await pilot.press("i")
+        # Open Per-Space Settings Modal via 's', set custom port + extra args + save profile
+        await pilot.press("s")
+        await pilot.pause(0.15)
+        assert isinstance(app.screen, SpaceSettingsModal)
+        app.screen.query_one("#ss-port", Input).value = "9123"
+        app.screen.query_one("#ss-extra-args", Input).value = "--ctx-size 8192"
+        app.screen.query_one("#ss-profile-name", Input).value = "Custom Turbo"
+        await pilot.click("#btn-ss-save-profile")
         await pilot.pause(0.1)
-        assert len(lv.children) == 0
-        await pilot.press("i")
-        await pilot.pause(0.1)
-        assert len(lv.children) == 10
+        await pilot.click("#btn-ss-save")
+        await pilot.pause(0.2)
+        assert not isinstance(app.screen, SpaceSettingsModal)
 
-        # Switch across all 4 tabs via number keys
+        selected_id = app._selected_space_id
+        assert selected_id is not None
+        saved_ss = load_config().get_space_settings(selected_id)
+        assert saved_ss.port == 9123
+        assert saved_ss.extra_args == ["--ctx-size", "8192"]
+        assert "Custom Turbo" in saved_ss.profiles
+        assert saved_ss.active_profile == "Custom Turbo"
+
+        # Switch across all 5 tabs via number keys
         tabs = app.query_one("#main-tabs", TabbedContent)
         await pilot.press("2")
         assert tabs.active == "tab-running"
@@ -50,10 +92,19 @@ async def test_tui_mounts_catalog_filters_tabs_themes_and_help(
         assert tabs.active == "tab-hardware"
         await pilot.press("4")
         assert tabs.active == "tab-models"
+        await pilot.press("5")
+        assert tabs.active == "tab-settings"
+
+        # Modify & save a Global Setting in Tab 5
+        app.query_one("#gs-host", Input).value = "0.0.0.0"
+        await pilot.click("#btn-gs-save")
+        await pilot.pause(0.15)
+        assert load_config().default_host == "0.0.0.0"
+
         await pilot.press("1")
         assert tabs.active == "tab-spaces"
 
-        # Cycle themes (tokyo-night -> catppuccin-mocha -> high-contrast)
+        # Cycle themes (tokyo-night -> catppuccin-mocha -> high-contrast -> tokyo-night)
         assert app.theme == "tokyo-night"
         await pilot.press("t")
         assert app.theme == "catppuccin-mocha"

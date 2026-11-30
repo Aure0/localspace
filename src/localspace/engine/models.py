@@ -63,10 +63,18 @@ def is_model_downloaded(space_id: str, model: ModelSpec) -> bool:
     return p.is_dir() and _has_nonempty_file(p)
 
 
-def select_model_for_space(recipe: Recipe, compat: CompatibilityReport) -> ModelSpec | None:
-    """Choose the best model for launching a Space (downloaded > hardware-recommended > first)."""
+def select_model_for_space(
+    recipe: Recipe,
+    compat: CompatibilityReport,
+    preferred_model_id: str | None = None,
+) -> ModelSpec | None:
+    """Choose the best model for launching a Space (user override > downloaded > recommended > first)."""
     if not recipe.models:
         return None
+    if preferred_model_id:
+        for m in recipe.models:
+            if m.id == preferred_model_id:
+                return m
     for m in recipe.models:
         if is_model_downloaded(recipe.id, m):
             return m
@@ -112,7 +120,11 @@ def download_model(
     ensure_base_dirs()
     dest_dir = resolve_model_dest_dir(recipe.id, model)
     dest_dir.mkdir(parents=True, exist_ok=True)
-    token = hf_token or os.environ.get("HF_TOKEN")
+    from localspace.state import load_config
+
+    cfg = load_config()
+    token = hf_token or cfg.huggingface_token or os.environ.get("HF_TOKEN")
+    hf_endpoint = cfg.hf_endpoint or os.environ.get("HF_ENDPOINT")
 
     if model.source == "url":
         if not model.url or not model.filename:
@@ -133,20 +145,21 @@ def download_model(
             raise ValueError(f"HuggingFace model '{model.id}' is missing repo_id.")
         if progress_cb:
             progress_cb(0, int(model.size_gb * 1e9), f"Fetching {model.repo_id} from HuggingFace Hub")
+        hub_kwargs: dict[str, object] = {"local_dir": str(dest_dir), "token": token}
+        if hf_endpoint:
+            hub_kwargs["endpoint"] = hf_endpoint.rstrip("/")
         if model.filename:
             downloaded = hf_hub_download(
                 repo_id=model.repo_id,
                 filename=model.filename,
-                local_dir=str(dest_dir),
-                token=token,
+                **hub_kwargs,  # type: ignore[arg-type]
             )
             final_path = Path(downloaded)
         else:
             downloaded = snapshot_download(
                 repo_id=model.repo_id,
                 allow_patterns=model.allow_patterns or None,
-                local_dir=str(dest_dir),
-                token=token,
+                **hub_kwargs,  # type: ignore[arg-type]
             )
             final_path = Path(downloaded)
         if progress_cb:

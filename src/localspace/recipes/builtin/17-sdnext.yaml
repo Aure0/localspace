@@ -1,0 +1,54 @@
+id: sdnext
+name: "SD.Next"
+tagline: "Next-gen Diffusers, FLUX, SD 3.5, Lumina & OmniGen studio with rich presets"
+description: |
+  Actively maintained powerhouse image generation WebUI supporting 30+ diffusion
+  architectures (SDXL, FLUX, SD 3.5, Sana, AuraFlow, Kolors, PixArt), built-in model
+  downloader, advanced quantization, and automatic low-VRAM offloading.
+category: image
+icon: "🌌"
+tags: ["image", "sdnext", "diffusers", "flux", "sd35", "sdxl"]
+homepage: "https://github.com/vladmandic/sdnext"
+repo_url: "https://github.com/vladmandic/sdnext"
+license: "Apache-2.0"
+
+requirements:
+  min_vram_gb: 4
+  recommended_vram_gb: 8
+  min_ram_gb: 12
+  disk_gb: 10
+  cpu_supported: true
+  cpu_fast: false
+  platforms: ["linux", "windows"]
+  system_tools: ["uv", "git"]
+
+install:
+  strategy: python_git
+  python_version: "3.11"
+  git_repo: "https://github.com/vladmandic/sdnext.git"
+  torch_required: true
+  torch_packages: ["torch", "torchvision"]
+  requirements_files: ["requirements.txt"]
+  skip_packages: ["torch", "torchvision", "torchaudio", "xformers"]
+  verify_command: ["{python}", "-c", "import torch, diffusers; print('SD.Next env ready')"]
+
+models: []
+
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--use-cpu", "all", "--no-half"]
+    low: ["--medvram"]
+    medium: ["--medvram"]
+    high: []
+    ultra: []
+  modes:
+    webui:
+      kind: webui
+      label: "Launch SD.Next"
+      description: "Start SD.Next locally with automatic VRAM management."
+      command: ["{python}", "{repo}/launch.py", "--server-name", "{host}", "--port", "{port}", "--skip-requirements", "--skip-extensions", "{tier_args}"]
+      working_dir: repo
+      default_port: 7866
+      ready_pattern: "Running on local URL|127\\.0\\.0\\.1|Startup time"
+      health_path: "/"

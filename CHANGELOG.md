@@ -5,41 +5,37 @@ All notable changes to **LocalSpace** are documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/) and updates its
 documentation in [`docs/`](docs/README.md) alongside every feature, recipe, or CLI change.
 
-## [Unreleased]
+## [0.2.0] - 2026-11-30
 
-### Optimized & Hardened
-- **Parallel Hardware Probing (`system/probe.py`)**: Runs `nvidia-smi` banner/CSV queries, `nvcc`, and `uv`/`git`/`ffmpeg` tool checks concurrently via `ThreadPoolExecutor`, streams `/proc/cpuinfo` block-0 only, and walks disk ancestors for non-existent custom `LOCALSPACE_HOME` paths.
-- **Resilient HTTP Layer (`localspace/http.py`)**: Shared exponential-backoff retry client with atomic HTTP `Range` resumable downloads and actionable GitHub/HuggingFace rate-limit/auth errors.
-- **PyTorch Constraint Locking (`engine/installer.py`)**: Pins exact installed `torch`/`torchvision`/`torchaudio` versions into `.localspace-torch-constraints.txt` before installing upstream requirements so PyPI can never overwrite CUDA wheels with CPU wheels.
-- **Streaming Low-RAM & Traversal-Safe Extraction**: Stream-copies archives (`shutil.copyfileobj`) into atomic staging directories with Zip-Slip, symlink-escape, and strict `space_id`/`safe_subpath` validation.
-- **Crash-Safe Atomic Persistence (`state.py`, `paths.py`)**: All JSON and YAML state writes use temp-file + `os.replace()`; `load_space_state` verifies the venv Python executable exists; `build_managed_env` deduplicates `PATH`.
-- **50× Faster Terminal Image Previews (`engine/media.py`)**: Resizes RGBA images *before* alpha-checkerboard compositing (<1 ms on 4K images), closes PIL handles deterministically, and uses fast strided `array('h')` RMS WAV waveforms.
-- **Lag-Free TUI & Non-Blocking Supervision (`tui/`, `engine/process.py`)**: Cached in-memory space state & lowercase search index (zero disk I/O per keystroke), built-in recipe LRU cache, per-space async start locks, concurrent `stop_all`, non-blocking Windows `taskkill`, `ChatModal` health-timeout guard & task cleanup, dragged-file quote stripping, and cached Spandrel/rembg sessions in `upscale_cutout_runner.py`.
-- **CI Polish**: Upgraded workflow actions (`checkout@v5`, `setup-uv@v6` with `pyproject.toml` cache glob) for clean zero-warning cross-platform runs.
+### Added
+- **55 Curated Local AI Spaces across 9 Categories** (expanded from 10 → **55**):
+  - **💬 LLMs & Chat (6)**: `llama-cpp`, `koboldcpp`, `text-generation-webui`, `open-webui`, `aider-chat`, `transformers-chat`
+  - **🎨 Image Gen (7)**: `comfyui`, `fooocus`, `sd-webui-forge`, `sdnext`, `invokeai`, `diffusers-studio`, `illusion-diffusion`
+  - **👁 Vision & Edit (8)**: `upscale-cutout`, `iopaint`, `depth-anything-v2`, `sam2-studio`, `florence2-vision`, `clip-interrogator`, `codeformer-restore`, `yolo-vision`
+  - **🎬 Video & Motion (6)**: `liveportrait`, `wangp`, `framepack`, `ltx-video`, `matanyone`, `rife-interpolate`
+  - **🎙 Speech & Voice (7)**: `faster-whisper`, `kokoro-tts`, `f5-tts`, `chatterbox-tts`, `piper-tts`, `whisperx`, `dia-dialogue`
+  - **🎵 Audio & Music (6)**: `ace-step`, `demucs`, `musicgen-studio`, `audio-separator`, `deepfilternet`, `bark-audio`
+  - **🧊 3D Generation (5)**: `triposr`, `hunyuan3d-2`, `trellis-3d`, `dust3r`, `stable-fast-3d`
+  - **📄 Docs & OCR (5)**: `docling`, `marker-pdf`, `surya-ocr`, `paddleocr-studio`, `markitdown`
+  - **🤖 Agents & RAG (5)**: `smolagents-studio`, `kotaemon-rag`, `browser-use`, `open-interpreter`, `local-deep-research`
+- **6 Reusable Hybrid Domain Runners** (`src/localspace/runners/`): `transformers_chat_runner.py`, `diffusers_studio_runner.py`, `vision_tasks_runner.py`, `audio_tasks_runner.py`, `ocr_runner.py`, and `agent_runner.py` supporting native terminal forms, inline TrueColor/WAV previews, and Gradio WebUIs.
+- **Single-Binary GitHub Release Support**: Declarative `single_binary` & `asset_patterns` in `GitHubReleaseSpec` (enabling zero-compile prebuilt binaries like `LostRuins/koboldcpp` across Linux & Windows CUDA/CPU).
+- **Comprehensive Global Settings, Per-Space Overrides & Launch Profiles** (`state.py`, `paths.py`, `http.py`, `compat.py`, `installer.py`, `models.py`, `process.py`):
+  - **Global Settings**: theme, default sort/fit filter, telemetry interval, default host, auto-open browser, auto-download default model, global CPU force, `torch_index_override`, `CUDA_VISIBLE_DEVICES`, custom `models_dir_override` / `outputs_dir_override`, `HF_TOKEN`, `GITHUB_TOKEN`, `HF_ENDPOINT` mirror, `HTTP_PROXY`, and portable JSON export/import (secret-redacted by default).
+  - **Per-Space Settings**: `★` Favorite, custom port/host, backend & VRAM tier override, pinned default model, extra CLI launch args, custom env vars, Python version override, Git ref override, extra pip packages, custom output dir, auto-open browser override, and unlimited named **Launch Profiles** (`Fast Draft`, `High Quality`, `CPU Safe`, or custom presets).
+  - **1-Click Recipe Forking**: `fork_recipe()` (`✎ Fork YAML` / `localspace recipes fork <id>`) copies any built-in Space recipe into `~/.localspace/recipes/<id>.yaml`.
+- **Upgraded 5-Tab, 3-Pane TUI**:
+  - Left **Category Rail** with live counts (`All Spaces`, `★ Favorites`, `✓ Installed`, and all 9 categories).
+  - Instant search + **Hardware Fit** filter (`All`, `Runs Great`, `CPU-Friendly`, `Compatible`) + **Sort** selector (`Category`, `Best Fit`, `Name`, `Installed`).
+  - Dedicated **Tab `5` (`⚙ Settings`)** with sticky Save/Reset bar and **`SpaceSettingsModal` (`s`)** with quick profile templates and inline Inspector Profile switcher.
+  - Batch-mounted async `ListView` updates (`await clear() + extend()`) for lag-free filtering across 55+ Spaces.
+- **Expanded CLI**: `localspace list --grouped/--fit/--sort/--favorites/--search`, `localspace favorite`, `localspace recipes fork`, `localspace run --profile`, and full `localspace config` (`show/set/unset/reset/export/import`, `space`, `profile`).
+- **Updated Living Documentation**: Added [`docs/settings.md`](docs/settings.md), expanded [`docs/spaces-catalog.md`](docs/spaces-catalog.md) to all 55 Spaces across 9 categories, refreshed [`README.md`](README.md), [`docs/tui-guide.md`](docs/tui-guide.md), [`docs/cli-reference.md`](docs/cli-reference.md), and captured updated high-DPI TUI screenshots.
+
+### Optimized & Hardened (carried from pre-0.2.0 polish)
+- Parallel `ThreadPoolExecutor` hardware probing (~25 ms), exponential-backoff resumable HTTP client, PyTorch version constraint locking (`.localspace-torch-constraints.txt`), Zip-Slip/symlink-safe streaming archive extraction, atomic JSON/YAML writes, 50× faster resize-first TrueColor image previews, strided `array('h')` WAV waveforms, non-blocking Windows/Linux process-tree termination, and expanded template variable expansion inside `launch.env`.
 
 ## [0.1.0] - 2026-11-30
 
 ### Added
-- **System Hardware & Compute Auto-Detection** (`localspace.system`):
-  - Cross-platform detection for Linux and Windows (OS, CPU model/cores/AVX2/AVX-512, RAM, Disk, NVIDIA GPUs via `nvidia-smi`, compute capability, driver max CUDA, and toolchain).
-  - Automatic PyTorch CUDA wheel resolver (`cu128`, `cu126`, `cu124`, `cu121`, `cu118`, `cpu`) with Blackwell (`sm_120+`) and legacy Maxwell/Pascal/Volta (`sm_50..70`) handling.
-  - Zero-sudo auto-bootstrapper for `uv` and static portable `ffmpeg` into `~/.localspace/bin/`.
-  - Live non-blocking CPU / RAM / GPU / VRAM telemetry sampler with rolling sparkline histories.
-- **Zero-Error Installer & Engine** (`localspace.engine`):
-  - Isolated per-Space environments powered by `uv` standalone Python versions (`3.10` / `3.11` / `3.12`).
-  - Hardware-pinned PyTorch & ONNX Runtime installation with automatic requirements filtering and declarative zero-error repo patching.
-  - Prebuilt GitHub Release binary installer with dynamic CUDA version matching and companion `cudart` runtime extraction.
-  - Resumable HuggingFace Hub & HTTP `Range` Local Model Vault (`~/.localspace/models/`).
-  - Cross-platform `ProcessSupervisor` with automatic free-port allocation, readiness regex/HTTP health probing, and clean process-tree termination.
-  - Terminal media previewers: 24-bit TrueColor half-block (`▀`) image rendering and WAV audio amplitude waveforms.
-- **Curated Starter Top 10 Local AI Spaces** (`localspace.recipes.builtin`):
-  - `llama-cpp`, `comfyui`, `fooocus`, `faster-whisper`, `kokoro-tts`, `ace-step`, `demucs`, `liveportrait`, `upscale-cutout`, and `triposr`.
-  - Extensible declarative YAML recipe system with CLI scaffolding (`recipes new`), validation (`recipes validate`), and URL/file importing (`recipes add`).
-- **Interactive Textual TUI Hub** (`localspace.tui`):
-  - Four-tab dashboard (**Spaces**, **Running**, **Hardware**, **Models**), instant search, category/installed filters, and keyboard + mouse navigation.
-  - Three persisted themes: **Tokyo Night**, **Catppuccin Mocha**, and **High Contrast (WCAG Accessible)**.
-  - Hybrid launch modals: live install progress, dynamic terminal form runner with inline media previews, streaming local LLM terminal chat, and keyboard help overlay.
-- **Direct CLI (`localspace` / `lspace`)** (`localspace.cli`):
-  - Full Typer + Rich subcommands: `tui`, `doctor`, `list`, `info`, `install`, `run`, `uninstall`, `models`, and `recipes`.
-- **Full Documentation Suite & CI**:
-  - Detailed `README.md`, complete `docs/` guide set, `CONTRIBUTING.md`, and cross-platform Linux + Windows GitHub Actions CI.
+- Initial release of **LocalSpace** with parallel hardware/CUDA detection, PyTorch wheel resolver, zero-sudo `uv`/`ffmpeg` bootstrapper, 10 starter Local AI Spaces, 4-tab Textual TUI (3 themes including WCAG High Contrast), Typer CLI, living `docs/`, and cross-platform Linux + Windows CI.

@@ -17,14 +17,28 @@ from localspace.paths import (
 )
 from localspace.recipes.schema import Recipe
 
+CATEGORY_ORDER: tuple[str, ...] = (
+    "llm",
+    "image",
+    "vision",
+    "video",
+    "speech",
+    "audio",
+    "3d",
+    "ocr",
+    "agents",
+)
+
 CATEGORY_META: dict[str, tuple[str, str]] = {
     "llm": ("LLMs & Chat", "💬"),
     "image": ("Image Gen", "🎨"),
+    "vision": ("Vision & Edit", "👁"),
     "video": ("Video & Motion", "🎬"),
     "speech": ("Speech & Voice", "🎙"),
     "audio": ("Audio & Music", "🎵"),
     "3d": ("3D Generation", "🧊"),
-    "vision": ("Vision & Upscale", "✨"),
+    "ocr": ("Docs & OCR", "📄"),
+    "agents": ("Agents & RAG", "🤖"),
 }
 
 
@@ -107,6 +121,22 @@ def import_recipe(source: str) -> tuple[Recipe, Path]:
     atomic_write_text(dest, text)
     recipe.source_path = str(dest)
     return recipe, dest
+
+
+def fork_recipe(space_id: str, overwrite: bool = False) -> Path:
+    """Copy a built-in Space's YAML recipe into ~/.localspace/recipes/<id>.yaml for full customization."""
+    ensure_base_dirs()
+    rec = get_recipe(space_id)
+    dest = get_user_recipes_dir() / f"{rec.id}.yaml"
+    if dest.exists() and not overwrite:
+        return dest
+    if rec.source_path and Path(rec.source_path).exists():
+        text = Path(rec.source_path).read_text(encoding="utf-8")
+    else:
+        payload = rec.model_dump(exclude={"source_path", "is_custom"})
+        text = yaml.safe_dump(payload, sort_keys=False, allow_unicode=True)
+    atomic_write_text(dest, text)
+    return dest
 
 
 def scaffold_recipe(space_id: str, dest_dir: Path | None = None) -> Path:

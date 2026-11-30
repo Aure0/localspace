@@ -1,0 +1,55 @@
+id: hunyuan3d-2
+name: "Hunyuan3D-2 Studio"
+tagline: "Tencent's flagship high-resolution textured 3D asset generator from a single image"
+description: |
+  Produces game-ready 3D geometry (Hunyuan3D-DiT) and PBR textures (Hunyuan3D-Paint) from
+  any concept illustration or photo. Includes `--low_vram_mode` auto-tuning so consumer
+  6–12GB GPUs can run shape generation smoothly.
+category: 3d
+icon: "🗿"
+tags: ["3d", "hunyuan3d", "mesh", "glb", "texture", "image-to-3d"]
+homepage: "https://3d.hunyuan.tencent.com"
+repo_url: "https://github.com/Tencent-Hunyuan/Hunyuan3D-2"
+license: "Tencent Hunyuan"
+
+requirements:
+  min_vram_gb: 6
+  recommended_vram_gb: 12
+  min_ram_gb: 16
+  disk_gb: 12
+  cpu_supported: false
+  cpu_fast: false
+  platforms: ["linux", "windows"]
+  system_tools: ["uv", "git"]
+
+install:
+  strategy: python_git
+  python_version: "3.11"
+  git_repo: "https://github.com/Tencent-Hunyuan/Hunyuan3D-2.git"
+  torch_required: true
+  torch_packages: ["torch", "torchvision"]
+  requirements_files: ["requirements.txt"]
+  skip_packages: ["torch", "torchvision", "torchaudio", "bpy", "custom_rasterizer", "mesh_painter"]
+  editable_no_deps: true
+  verify_command: ["{python}", "-c", "import torch, hy3dgen; print('Hunyuan3D-2 ready')"]
+
+models: []
+
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--low_vram_mode"]
+    low: ["--low_vram_mode"]
+    medium: ["--low_vram_mode"]
+    high: []
+    ultra: []
+  modes:
+    webui:
+      kind: webui
+      label: "Launch Hunyuan3D Studio"
+      description: "Launch Hunyuan3D-2's interactive image-to-3D Gradio studio."
+      command: ["{python}", "{repo}/gradio_app.py", "--host", "{host}", "--port", "{port}", "{tier_args}"]
+      working_dir: repo
+      default_port: 7876
+      ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
+      health_path: "/"

@@ -1,0 +1,84 @@
+id: koboldcpp
+name: "KoboldCpp"
+tagline: "Zero-dependency single-binary GGUF engine with KoboldAI Lite & OpenAI API"
+description: |
+  One of the easiest ways to run local GGUF LLMs (plus Whisper & Stable Diffusion
+  extensions!) on consumer hardware. Downloads a single prebuilt CUDA or CPU executable
+  from LostRuins/koboldcpp with zero compilation, ships a rich roleplay/writing/chat
+  WebUI, and exposes an OpenAI-compatible API.
+category: llm
+icon: "🐉"
+tags: ["llm", "gguf", "kobold", "chat", "storytelling", "openai-api"]
+homepage: "https://github.com/LostRuins/koboldcpp"
+repo_url: "https://github.com/LostRuins/koboldcpp"
+license: "AGPL-3.0"
+
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 6
+  min_ram_gb: 4
+  disk_gb: 3
+  cpu_supported: true
+  cpu_fast: true
+  platforms: ["linux", "windows"]
+  system_tools: []
+
+install:
+  strategy: github_release
+  github_release:
+    repo: "LostRuins/koboldcpp"
+    release_tag_regex: "^v\\d+"
+    binary_name: "koboldcpp"
+    supports_cuda_runtime: false
+    single_binary: true
+    asset_patterns:
+      linux_cuda: "^koboldcpp-linux-x64$"
+      linux_cpu: "^koboldcpp-linux-x64-nocuda$"
+      windows_cuda: "^koboldcpp\\.exe$"
+      windows_cpu: "^koboldcpp-nocuda\\.exe$"
+  verify_command: ["{binary}", "--version"]
+  post_install_notes: "Shares the ~/.localspace/models/gguf vault with llama.cpp Studio!"
+
+models:
+  - id: qwen25-1.5b-q4
+    name: "Qwen 2.5 1.5B Instruct (Q4_K_M)"
+    source: huggingface
+    repo_id: "Qwen/Qwen2.5-1.5B-Instruct-GGUF"
+    filename: "qwen2.5-1.5b-instruct-q4_k_m.gguf"
+    dest_subdir: "gguf"
+    size_gb: 1.1
+    min_vram_gb: 0
+    min_ram_gb: 4
+    default_for_tiers: ["cpu"]
+    description: "Snappy lightweight GGUF shared with llama.cpp."
+
+  - id: qwen25-7b-q4
+    name: "Qwen 2.5 7B Instruct (Q4_K_M)"
+    source: huggingface
+    repo_id: "bartowski/Qwen2.5-7B-Instruct-GGUF"
+    filename: "Qwen2.5-7B-Instruct-Q4_K_M.gguf"
+    dest_subdir: "gguf"
+    size_gb: 4.7
+    min_vram_gb: 6
+    min_ram_gb: 8
+    default_for_tiers: ["low", "medium", "high", "ultra"]
+    description: "Balanced 7B assistant for chat, writing, and coding."
+
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--gpulayers", "0", "--contextsize", "4096"]
+    low: ["--gpulayers", "24", "--contextsize", "4096"]
+    medium: ["--gpulayers", "99", "--contextsize", "8192"]
+    high: ["--gpulayers", "99", "--contextsize", "16384"]
+    ultra: ["--gpulayers", "99", "--contextsize", "32768"]
+  modes:
+    webui:
+      kind: webui
+      label: "Launch KoboldAI WebUI"
+      description: "Start KoboldCpp with KoboldAI Lite UI and OpenAI-compatible API."
+      command: ["{binary}", "--model", "{model_path}", "--host", "{host}", "--port", "{port}", "--skiplauncher", "{tier_args}"]
+      working_dir: space
+      default_port: 5001
+      ready_pattern: "Please connect to custom endpoint|http://localhost|Starting"
+      health_path: "/"

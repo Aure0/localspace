@@ -1,0 +1,69 @@
+id: audio-separator
+name: "UVR Audio Separator"
+tagline: "Ultimate Vocal Remover (MDX-Net / RoFormer / VR) studio-quality stem isolation"
+description: |
+  The gold-standard open-source audio separation toolkit behind Ultimate Vocal Remover (UVR5).
+  Isolate crystal-clear vocals, instrumentals, karaoke tracks, or remove reverb/echo using
+  ONNX MDX-Net and Mel-Band RoFormer models on CPU or CUDA.
+category: audio
+icon: "🎛"
+tags: ["audio", "uvr", "vocals", "instrumental", "karaoke", "stems", "mdx"]
+homepage: "https://github.com/nomadkaraoke/python-audio-separator"
+repo_url: "https://github.com/nomadkaraoke/python-audio-separator"
+license: "MIT"
+
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 4
+  min_ram_gb: 6
+  disk_gb: 2
+  cpu_supported: true
+  cpu_fast: true
+  platforms: ["linux", "windows"]
+  system_tools: ["uv", "ffmpeg"]
+
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages: ["torch", "torchaudio"]
+  onnxruntime_required: true
+  extra_packages: ["audio-separator>=0.30.0"]
+  bundled_runner: "audio_tasks_runner.py"
+  verify_command: ["{python}", "-c", "from audio_separator.separator import Separator; print('UVR Audio Separator ready')"]
+
+models: []
+
+launch:
+  default_mode: terminal
+  tier_args:
+    cpu: []
+    low: []
+    medium: []
+    high: []
+    ultra: []
+  modes:
+    terminal:
+      kind: native_runner
+      label: "Separate Vocals / Stems"
+      description: "Extract vocals & instrumentals using UVR MDX-Net or RoFormer checkpoints."
+      command: ["{python}", "{runner}", "--task", "separator", "--output-dir", "{output_dir}"]
+      working_dir: space
+      output_type: audio
+      inputs:
+        - name: input_file
+          label: "Audio File Path (MP3/WAV/FLAC)"
+          type: file
+          required: true
+          placeholder: "/path/to/song.mp3"
+          flag: "--input"
+        - name: model
+          label: "UVR Model"
+          type: select
+          default: "UVR-MDX-NET-Inst_HQ_3.onnx"
+          options:
+            - "UVR-MDX-NET-Inst_HQ_3.onnx"
+            - "UVR_MDXNET_KARA_2.onnx"
+            - "Kim_Vocal_2.onnx"
+            - "model_bs_roformer_ep_317_sdr_12.9755.ckpt"
+          flag: "--model"

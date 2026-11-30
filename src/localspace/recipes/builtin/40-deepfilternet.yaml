@@ -1,0 +1,58 @@
+id: deepfilternet
+name: "DeepFilterNet3 Denoiser"
+tagline: "Real-time 48kHz AI speech & podcast noise removal (runs blazing fast on CPU!)"
+description: |
+  Strips fan hum, street traffic, keyboard clicks, and room hiss from full-band 48kHz
+  voice recordings while keeping speech natural and crisp. Lightweight enough to process
+  minutes of audio in seconds on any CPU.
+category: audio
+icon: "🔇"
+tags: ["audio", "denoise", "podcast", "speech-enhancement", "48khz", "cpu-fast"]
+homepage: "https://github.com/Rikorose/DeepFilterNet"
+repo_url: "https://github.com/Rikorose/DeepFilterNet"
+license: "MIT / Apache-2.0"
+
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 0
+  min_ram_gb: 4
+  disk_gb: 1
+  cpu_supported: true
+  cpu_fast: true
+  platforms: ["linux", "windows"]
+  system_tools: ["uv", "ffmpeg"]
+
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages: ["torch", "torchaudio"]
+  extra_packages: ["deepfilternet>=0.5.6", "soundfile"]
+  bundled_runner: "audio_tasks_runner.py"
+  verify_command: ["{python}", "-c", "import df; print('DeepFilterNet3 ready')"]
+
+models: []
+
+launch:
+  default_mode: terminal
+  tier_args:
+    cpu: []
+    low: []
+    medium: []
+    high: []
+    ultra: []
+  modes:
+    terminal:
+      kind: native_runner
+      label: "Clean & Denoise Audio"
+      description: "Remove background noise from a voice recording and preview the clean WAV waveform."
+      command: ["{python}", "{runner}", "--task", "deepfilternet", "--output-dir", "{output_dir}"]
+      working_dir: space
+      output_type: audio
+      inputs:
+        - name: input_file
+          label: "Noisy Audio File (WAV/MP3)"
+          type: file
+          required: true
+          placeholder: "/path/to/recording.wav"
+          flag: "--input"

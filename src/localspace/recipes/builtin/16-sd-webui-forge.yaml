@@ -1,0 +1,57 @@
+id: sd-webui-forge
+name: "SD WebUI Forge"
+tagline: "Memory-turbocharged Stable Diffusion & FLUX WebUI (A1111 successor for 4–12GB GPUs)"
+description: |
+  Built by lllyasviel, Forge re-engineers the classic Automatic1111 WebUI memory manager to
+  deliver 30–75% faster inference and drastically lower VRAM usage. Supports SD 1.5, SDXL,
+  FLUX.1 NF4/GGUF, ControlNet, IP-Adapter, and Forge extensions out of the box.
+category: image
+icon: "🔥"
+tags: ["image", "forge", "flux", "sdxl", "a1111", "controlnet"]
+homepage: "https://github.com/lllyasviel/stable-diffusion-webui-forge"
+repo_url: "https://github.com/lllyasviel/stable-diffusion-webui-forge"
+license: "AGPL-3.0"
+
+requirements:
+  min_vram_gb: 4
+  recommended_vram_gb: 8
+  min_ram_gb: 12
+  disk_gb: 10
+  cpu_supported: true
+  cpu_fast: false
+  platforms: ["linux", "windows"]
+  system_tools: ["uv", "git"]
+
+install:
+  strategy: python_git
+  python_version: "3.10"
+  git_repo: "https://github.com/lllyasviel/stable-diffusion-webui-forge.git"
+  torch_required: true
+  torch_packages: ["torch", "torchvision"]
+  requirements_files: ["requirements_versions.txt"]
+  skip_packages: ["torch", "torchvision", "torchaudio", "xformers"]
+  verify_command: ["{python}", "-c", "import torch; print('Forge env ready · CUDA:', torch.cuda.is_available())"]
+  post_install_notes: "Drop SDXL or FLUX checkpoints into repo/models/Stable-diffusion or download via Model Vault."
+
+models: []
+
+launch:
+  default_mode: webui
+  env:
+    COMMANDLINE_ARGS: "--skip-torch-cuda-test"
+  tier_args:
+    cpu: ["--use-cpu", "all", "--no-half", "--skip-torch-cuda-test"]
+    low: ["--cuda-malloc"]
+    medium: ["--cuda-malloc"]
+    high: ["--cuda-malloc"]
+    ultra: ["--cuda-malloc"]
+  modes:
+    webui:
+      kind: webui
+      label: "Launch Forge WebUI"
+      description: "Launch Stable Diffusion WebUI Forge in your browser."
+      command: ["{python}", "{repo}/launch.py", "--server-name", "{host}", "--port", "{port}", "--skip-install", "{tier_args}"]
+      working_dir: repo
+      default_port: 7865
+      ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
+      health_path: "/"

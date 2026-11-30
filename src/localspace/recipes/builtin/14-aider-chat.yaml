@@ -1,0 +1,71 @@
+id: aider-chat
+name: "Aider AI Coder"
+tagline: "Terminal AI pair programmer that edits codebases & commits cleanly using local LLMs"
+description: |
+  Aider is the top open-source terminal coding assistant. It maps your entire Git repository,
+  applies clean multi-file diffs, runs linters/tests, and works seamlessly with any local
+  OpenAI-compatible server like llama.cpp Studio or KoboldCpp.
+category: llm
+icon: "🛠"
+tags: ["llm", "coding", "aider", "git", "developer", "cli"]
+homepage: "https://aider.chat"
+repo_url: "https://github.com/Aider-AI/aider"
+license: "Apache-2.0"
+
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 0
+  min_ram_gb: 4
+  disk_gb: 1
+  cpu_supported: true
+  cpu_fast: true
+  platforms: ["linux", "windows"]
+  system_tools: ["uv", "git"]
+
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: false
+  extra_packages: ["aider-chat"]
+  verify_command: ["{python}", "-m", "aider", "--version"]
+  post_install_notes: "Point API Base URL to a running llama-cpp server (default http://127.0.0.1:8080/v1)."
+
+models: []
+
+launch:
+  default_mode: terminal
+  env:
+    OPENAI_API_BASE: "http://127.0.0.1:8080/v1"
+    OPENAI_API_KEY: "localspace"
+  tier_args:
+    cpu: []
+    low: []
+    medium: []
+    high: []
+    ultra: []
+  modes:
+    terminal:
+      kind: native_runner
+      label: "Run Coding Task"
+      description: "Ask Aider to inspect or edit files in a project folder using your local LLM."
+      command: ["{python}", "-m", "aider", "--yes-always", "--no-auto-commits", "--no-pretty"]
+      working_dir: space
+      output_type: text
+      inputs:
+        - name: message
+          label: "Coding Instruction"
+          type: textarea
+          required: true
+          default: "Review this project and suggest the top 3 performance improvements."
+          flag: "--message"
+        - name: model
+          label: "Model Spec"
+          type: text
+          default: "openai/local-model"
+          flag: "--model"
+        - name: file_target
+          label: "Target File (Optional)"
+          type: file
+          required: false
+          placeholder: "/path/to/script.py"
+          flag: "--file"

@@ -1,0 +1,101 @@
+id: depth-anything-v2
+name: "Depth Anything V2"
+tagline: "State-of-the-art monocular depth maps for ControlNet, 3D parallax & VFX"
+description: |
+  Produces razor-sharp metric and relative depth maps from any single photo or video
+  in milliseconds. Supports Small (25M, super fast), Base (98M), and Large (335M) ViT
+  encoders with both a Gradio WebUI and batch CLI.
+category: vision
+icon: "🗻"
+tags: ["vision", "depth", "depth-map", "3d-parallax", "controlnet", "vfx"]
+homepage: "https://depth-anything-v2.github.io"
+repo_url: "https://github.com/DepthAnything/Depth-Anything-V2"
+license: "Apache-2.0"
+
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 4
+  min_ram_gb: 6
+  disk_gb: 3
+  cpu_supported: true
+  cpu_fast: true
+  platforms: ["linux", "windows"]
+  system_tools: ["uv", "git"]
+
+install:
+  strategy: python_git
+  python_version: "3.11"
+  git_repo: "https://github.com/DepthAnything/Depth-Anything-V2.git"
+  torch_required: true
+  torch_packages: ["torch", "torchvision"]
+  requirements_files: ["requirements.txt"]
+  skip_packages: ["torch", "torchvision", "torchaudio"]
+  extra_packages: ["gradio>=4.44.0", "gradio-imageslider", "huggingface-hub"]
+  verify_command: ["{python}", "-c", "import torch, depth_anything_v2; print('Depth Anything V2 ready')"]
+
+models:
+  - id: depth-v2-small
+    name: "Depth Anything V2 Small (99 MB)"
+    source: huggingface
+    repo_id: "depth-anything/Depth-Anything-V2-Small"
+    filename: "depth_anything_v2_vits.pth"
+    dest_subdir: "repo:checkpoints"
+    size_gb: 0.1
+    min_vram_gb: 0
+    min_ram_gb: 4
+    default_for_tiers: ["cpu", "low"]
+    description: "Ultra-fast 25M encoder — ideal for CPU and real-time depth."
+
+  - id: depth-v2-base
+    name: "Depth Anything V2 Base (390 MB)"
+    source: huggingface
+    repo_id: "depth-anything/Depth-Anything-V2-Base"
+    filename: "depth_anything_v2_vitb.pth"
+    dest_subdir: "repo:checkpoints"
+    size_gb: 0.39
+    min_vram_gb: 4
+    min_ram_gb: 8
+    default_for_tiers: ["medium", "high", "ultra"]
+    description: "Balanced precision & detail for 3D parallax and ControlNet depth."
+
+launch:
+  default_mode: webui
+  env:
+    GRADIO_SERVER_NAME: "{host}"
+    GRADIO_SERVER_PORT: "{port}"
+  tier_args:
+    cpu: []
+    low: []
+    medium: []
+    high: []
+    ultra: []
+  modes:
+    webui:
+      kind: webui
+      label: "Launch Depth WebUI"
+      description: "Launch Depth Anything V2's interactive depth map studio."
+      command: ["{python}", "{repo}/app.py"]
+      working_dir: repo
+      default_port: 7869
+      ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
+      health_path: "/"
+    terminal:
+      kind: native_runner
+      label: "CLI Depth Map"
+      description: "Generate a depth map from an image or directory directly in the terminal."
+      command: ["{python}", "{repo}/run.py", "--outdir", "{output_dir}"]
+      working_dir: repo
+      output_type: files
+      inputs:
+        - name: img_path
+          label: "Input Image Path"
+          type: file
+          required: true
+          placeholder: "/path/to/photo.jpg"
+          flag: "--img-path"
+        - name: encoder
+          label: "Encoder Size"
+          type: select
+          default: "vits"
+          options: ["vits", "vitb", "vitl"]
+          flag: "--encoder"

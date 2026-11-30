@@ -1,0 +1,57 @@
+id: dia-dialogue
+name: "Dia 1.6B Dialogue TTS"
+tagline: "Ultra-realistic multi-speaker podcast dialogue with [S1]/[S2] tags & natural laughter"
+description: |
+  Nari Labs' viral 1.6B open-weights dialogue synthesis model! Write scripts with `[S1]`
+  and `[S2]` speaker turns plus non-verbal cues like `(laughs)` or `(sighs)` to generate
+  uncannily natural two-person podcasts locally.
+category: speech
+icon: "🎙"
+tags: ["speech", "dia", "dialogue", "podcast", "multi-speaker", "tts"]
+homepage: "https://github.com/nari-labs/dia"
+repo_url: "https://github.com/nari-labs/dia"
+license: "Apache-2.0"
+
+requirements:
+  min_vram_gb: 6
+  recommended_vram_gb: 10
+  min_ram_gb: 12
+  disk_gb: 6
+  cpu_supported: false
+  cpu_fast: false
+  platforms: ["linux", "windows"]
+  system_tools: ["uv", "git", "ffmpeg"]
+
+install:
+  strategy: python_git
+  python_version: "3.11"
+  git_repo: "https://github.com/nari-labs/dia.git"
+  torch_required: true
+  torch_packages: ["torch", "torchaudio"]
+  extra_packages: ["descript-audio-codec", "gradio>=5.0.0", "huggingface-hub", "numpy", "pydantic", "soundfile"]
+  editable_no_deps: true
+  verify_command: ["{python}", "-c", "import dia, torch; print('Dia 1.6B ready · CUDA:', torch.cuda.is_available())"]
+
+models: []
+
+launch:
+  default_mode: webui
+  env:
+    GRADIO_SERVER_NAME: "{host}"
+    GRADIO_SERVER_PORT: "{port}"
+  tier_args:
+    cpu: []
+    low: []
+    medium: []
+    high: []
+    ultra: []
+  modes:
+    webui:
+      kind: webui
+      label: "Launch Dia Studio"
+      description: "Start Dia 1.6B's Gradio dialogue generator."
+      command: ["{python}", "{repo}/app.py"]
+      working_dir: repo
+      default_port: 7875
+      ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
+      health_path: "/"

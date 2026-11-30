@@ -1,0 +1,55 @@
+id: wangp
+name: "Wan2.1 GP (Low-VRAM Video)"
+tagline: "Generate Wan 2.1, HunyuanVideo & LTX-Video clips on 6–12GB consumer GPUs"
+description: |
+  WanGP (by deepbeepmeep) brings flagship open-source video diffusion models (Wan 2.1 T2V,
+  I2V, VACE, HunyuanVideo, LTX) to regular gaming GPUs via mmgp quantization and smart
+  layer offloading. LocalSpace automatically selects the optimal `--profile` for your VRAM!
+category: video
+icon: "🎥"
+tags: ["video", "wan2.1", "text-to-video", "image-to-video", "low-vram", "mmgp"]
+homepage: "https://github.com/deepbeepmeep/WanGP"
+repo_url: "https://github.com/deepbeepmeep/WanGP"
+license: "Apache-2.0"
+
+requirements:
+  min_vram_gb: 6
+  recommended_vram_gb: 12
+  min_ram_gb: 16
+  disk_gb: 15
+  cpu_supported: false
+  cpu_fast: false
+  platforms: ["linux", "windows"]
+  system_tools: ["uv", "git", "ffmpeg"]
+
+install:
+  strategy: python_git
+  python_version: "3.10"
+  git_repo: "https://github.com/deepbeepmeep/WanGP.git"
+  torch_required: true
+  torch_packages: ["torch", "torchvision", "torchaudio"]
+  requirements_files: ["requirements.txt"]
+  skip_packages: ["torch", "torchvision", "torchaudio", "xformers", "flash-attn"]
+  verify_command: ["{python}", "-c", "import torch, gradio; print('WanGP ready · CUDA:', torch.cuda.is_available())"]
+  post_install_notes: "WanGP downloads quantized Wan 2.1 checkpoints on first generation."
+
+models: []
+
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--profile", "4"]
+    low: ["--profile", "4"]
+    medium: ["--profile", "4"]
+    high: ["--profile", "3"]
+    ultra: ["--profile", "1"]
+  modes:
+    webui:
+      kind: webui
+      label: "Launch WanGP Studio"
+      description: "Start WanGP's low-VRAM video generation WebUI."
+      command: ["{python}", "{repo}/wgp.py", "--server-name", "{host}", "--server-port", "{port}", "{tier_args}"]
+      working_dir: repo
+      default_port: 7870
+      ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
+      health_path: "/"

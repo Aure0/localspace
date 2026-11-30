@@ -29,7 +29,13 @@ localspace recipes add ./cool-space.yaml
 localspace recipes add https://raw.githubusercontent.com/user/repo/main/cool-space.yaml
 ```
 
-> **Overrides:** Placing a recipe in `~/.localspace/recipes/` with the same `id` as a built-in Space cleanly overrides the built-in recipe.
+To fork any built-in Space into `~/.localspace/recipes/<id>.yaml` for full customization:
+
+```bash
+localspace recipes fork comfyui
+```
+
+> **Overrides:** Placing a recipe in `~/.localspace/recipes/` with the same `id` as a built-in Space cleanly overrides the built-in recipe. For quick port/flag/env/profile tweaks, you can also use **Per-Space Settings** (`s` in the TUI or `localspace config space set`) without even forking YAML!
 
 ---
 
@@ -41,7 +47,7 @@ name: "My AI App"                   # Human display name
 tagline: "One-line summary"
 description: |
   Detailed multi-line description displayed in the Space Inspector.
-category: image                     # llm | image | video | speech | audio | 3d | vision
+category: image                     # llm | image | vision | video | speech | audio | 3d | ocr | agents
 icon: "✦"
 tags: ["diffusion", "gradio"]
 homepage: "https://example.com"
@@ -72,6 +78,16 @@ install:
   extra_packages: ["gradio>=5.0.0"]
   editable_no_deps: false           # Set true if pyproject.toml hardcodes a single CUDA torch build
   bundled_runner: null              # Optional script filename inside localspace/runners/
+  github_release:                   # Required only for strategy: github_release
+    repo: "LostRuins/koboldcpp"
+    release_tag_regex: "^v\\d+"
+    binary_name: "koboldcpp"
+    single_binary: true             # True for standalone binaries; false for .zip/.tar.gz archives
+    asset_patterns:                 # Optional regex per <os>_<backend>
+      linux_cuda: "^koboldcpp-linux-x64$"
+      linux_cpu: "^koboldcpp-linux-x64-nocuda$"
+      windows_cuda: "^koboldcpp\\.exe$"
+      windows_cpu: "^koboldcpp-nocuda\\.exe$"
   patches: []                       # Zero-error repository auto-patches (see below)
   verify_command: ["{python}", "-c", "import torch; print(torch.cuda.is_available())"]
   post_install_notes: "Optional helpful tip shown in the Space Inspector."

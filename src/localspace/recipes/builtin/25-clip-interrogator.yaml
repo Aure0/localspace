@@ -1,0 +1,70 @@
+id: clip-interrogator
+name: "CLIP Interrogator"
+tagline: "Reverse-engineer any image into detailed Stable Diffusion & FLUX prompts"
+description: |
+  Combines BLIP image captioning with OpenAI CLIP embeddings to extract artistic styles,
+  mediums, lighting cues, and artist-inspired descriptors from any reference photo —
+  a classic Visions of Chaos & HuggingFace Space staple for prompt engineering.
+category: vision
+icon: "🔍"
+tags: ["vision", "clip", "prompt", "blip", "image-to-prompt", "reverse-prompt"]
+homepage: "https://github.com/pharmapsychotic/clip-interrogator"
+repo_url: "https://github.com/pharmapsychotic/clip-interrogator"
+license: "MIT"
+
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 4
+  min_ram_gb: 6
+  disk_gb: 3
+  cpu_supported: true
+  cpu_fast: false
+  platforms: ["linux", "windows"]
+  system_tools: ["uv"]
+
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages: ["torch", "torchvision"]
+  extra_packages: ["clip-interrogator>=0.6.0", "pillow>=10.4.0"]
+  bundled_runner: "vision_tasks_runner.py"
+  verify_command: ["{python}", "-c", "import clip_interrogator; print('CLIP Interrogator ready')"]
+
+models: []
+
+launch:
+  default_mode: terminal
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    terminal:
+      kind: native_runner
+      label: "Image to Prompt"
+      description: "Generate a rich image generation prompt from a reference photo."
+      command: ["{python}", "{runner}", "--task", "clip", "--output-dir", "{output_dir}", "{tier_args}"]
+      working_dir: space
+      output_type: text
+      inputs:
+        - name: input_file
+          label: "Reference Image Path"
+          type: file
+          required: true
+          placeholder: "/path/to/reference.png"
+          flag: "--input"
+        - name: mode
+          label: "Interrogation Speed / Depth"
+          type: select
+          default: "fast"
+          options: ["fast", "classic", "best"]
+          flag: "--mode"
+        - name: clip_model
+          label: "CLIP Backbone"
+          type: select
+          default: "ViT-L-14/openai"
+          options: ["ViT-L-14/openai", "ViT-H-14/laion2b_s32b_b79k"]
+          flag: "--clip-model"

@@ -1,0 +1,63 @@
+id: framepack
+name: "FramePack Video Studio"
+tagline: "Animate single images into 60-second videos on just 6GB VRAM (by lllyasviel)"
+description: |
+  FramePack compresses input frame context to a constant length so video generation
+  memory stays tiny regardless of video duration — enabling smooth, coherent Image-to-Video
+  generation even on 6GB laptop GPUs!
+category: video
+icon: "🎞"
+tags: ["video", "framepack", "image-to-video", "low-vram", "lllyasviel"]
+homepage: "https://lllyasviel.github.io/frame_pack_gitpage"
+repo_url: "https://github.com/lllyasviel/FramePack"
+license: "Apache-2.0"
+
+requirements:
+  min_vram_gb: 6
+  recommended_vram_gb: 8
+  min_ram_gb: 16
+  disk_gb: 16
+  cpu_supported: false
+  cpu_fast: false
+  platforms: ["linux", "windows"]
+  system_tools: ["uv", "git", "ffmpeg"]
+
+install:
+  strategy: python_git
+  python_version: "3.10"
+  git_repo: "https://github.com/lllyasviel/FramePack.git"
+  torch_required: true
+  torch_packages: ["torch", "torchvision", "torchaudio"]
+  requirements_files: ["requirements.txt"]
+  skip_packages: ["torch", "torchvision", "torchaudio", "xformers", "flash-attn"]
+  verify_command: ["{python}", "-c", "import torch, diffusers, gradio; print('FramePack ready')"]
+
+models: []
+
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: []
+    low: []
+    medium: []
+    high: []
+    ultra: []
+  modes:
+    webui:
+      kind: webui
+      label: "Launch FramePack UI"
+      description: "Launch FramePack Gradio studio for long-form image-to-video."
+      command: ["{python}", "{repo}/demo_gradio.py", "--server", "{host}", "--port", "{port}"]
+      working_dir: repo
+      default_port: 7871
+      ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
+      health_path: "/"
+    webui_f1:
+      kind: webui
+      label: "Launch FramePack-F1"
+      description: "Launch FramePack-F1 forward-prediction model variant."
+      command: ["{python}", "{repo}/demo_gradio_f1.py", "--server", "{host}", "--port", "{port}"]
+      working_dir: repo
+      default_port: 7872
+      ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
+      health_path: "/"

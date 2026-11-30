@@ -1,0 +1,77 @@
+id: florence2-vision
+name: "Florence-2 Vision Studio"
+tagline: "Microsoft's tiny 0.23B vision powerhouse: rich captioning, object detection & OCR"
+description: |
+  One of HuggingFace's most beloved compact vision-language models! At just 0.23B–0.77B
+  parameters, Microsoft Florence-2 handles detailed image captioning (perfect for LoRA
+  dataset tagging!), object detection, dense region captions, and OCR even on low-VRAM GPUs.
+category: vision
+icon: "👁"
+tags: ["vision", "vlm", "florence2", "captioning", "object-detection", "ocr"]
+homepage: "https://huggingface.co/microsoft/Florence-2-base"
+repo_url: "https://huggingface.co/microsoft/Florence-2-base"
+license: "MIT"
+
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 4
+  min_ram_gb: 6
+  disk_gb: 2
+  cpu_supported: true
+  cpu_fast: true
+  platforms: ["linux", "windows"]
+  system_tools: ["uv"]
+
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages: ["torch", "torchvision"]
+  extra_packages: ["transformers>=4.46.0", "timm>=1.0.0", "einops>=0.8.0", "pillow>=10.4.0"]
+  bundled_runner: "vision_tasks_runner.py"
+  verify_command: ["{python}", "-c", "import torch, transformers, timm; print('Florence-2 Studio ready')"]
+
+models: []
+
+launch:
+  default_mode: terminal
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    terminal:
+      kind: native_runner
+      label: "Analyze Image"
+      description: "Caption, detect objects, or read text from any image locally."
+      command: ["{python}", "{runner}", "--task", "florence2", "--output-dir", "{output_dir}", "{tier_args}"]
+      working_dir: space
+      output_type: text
+      inputs:
+        - name: input_file
+          label: "Input Image Path"
+          type: file
+          required: true
+          placeholder: "/path/to/image.jpg"
+          flag: "--input"
+        - name: prompt_task
+          label: "Vision Task"
+          type: select
+          default: "<MORE_DETAILED_CAPTION>"
+          options:
+            - "<CAPTION>"
+            - "<DETAILED_CAPTION>"
+            - "<MORE_DETAILED_CAPTION>"
+            - "<OD>"
+            - "<DENSE_REGION_CAPTION>"
+            - "<OCR>"
+            - "<OCR_WITH_REGION>"
+          flag: "--prompt-task"
+        - name: model
+          label: "Model Size"
+          type: select
+          default: "microsoft/Florence-2-base"
+          options: ["microsoft/Florence-2-base", "microsoft/Florence-2-large"]
+          flag: "--model"

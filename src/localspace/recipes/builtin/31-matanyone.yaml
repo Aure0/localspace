@@ -1,0 +1,58 @@
+id: matanyone
+name: "MatAnyone Video Matting"
+tagline: "Precision AI video background removal & alpha-matte extraction with strand-level hair detail"
+description: |
+  CVPR 2025's standout video matting framework! Click once on a person or object on the
+  first frame and MatAnyone tracks and extracts razor-clean foreground alpha mattes across
+  the entire video — ideal for greenscreen-free VFX and compositing.
+category: video
+icon: "🎭"
+tags: ["video", "matting", "alpha", "background-removal", "vfx", "roto"]
+homepage: "https://pq-yang.github.io/projects/MatAnyone"
+repo_url: "https://github.com/pq-yang/MatAnyone"
+license: "NTU S-Lab"
+
+requirements:
+  min_vram_gb: 4
+  recommended_vram_gb: 8
+  min_ram_gb: 8
+  disk_gb: 4
+  cpu_supported: true
+  cpu_fast: false
+  platforms: ["linux", "windows"]
+  system_tools: ["uv", "git", "ffmpeg"]
+
+install:
+  strategy: python_git
+  python_version: "3.11"
+  git_repo: "https://github.com/pq-yang/MatAnyone.git"
+  torch_required: true
+  torch_packages: ["torch", "torchvision"]
+  requirements_files: ["hugging_face/requirements.txt"]
+  skip_packages: ["torch", "torchvision", "torchaudio"]
+  editable_no_deps: true
+  verify_command: ["{python}", "-c", "import torch, matanyone; print('MatAnyone ready')"]
+
+models: []
+
+launch:
+  default_mode: webui
+  env:
+    GRADIO_SERVER_NAME: "{host}"
+    GRADIO_SERVER_PORT: "{port}"
+  tier_args:
+    cpu: []
+    low: []
+    medium: []
+    high: []
+    ultra: []
+  modes:
+    webui:
+      kind: webui
+      label: "Launch MatAnyone UI"
+      description: "Start MatAnyone's interactive click-to-matte Gradio studio."
+      command: ["{python}", "{repo}/hugging_face/app.py"]
+      working_dir: repo
+      default_port: 7873
+      ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
+      health_path: "/"
