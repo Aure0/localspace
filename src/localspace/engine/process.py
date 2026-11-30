@@ -1,8 +1,9 @@
-"""Cross-platform process supervisor, port allocator, and launch command resolver."""
+"""Cross-platform async process supervisor, port allocator, and launch command resolver."""
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
 import re
 import signal
@@ -39,11 +40,13 @@ LogListener = Callable[[str, str], None]
 
 
 def find_free_port(preferred: int = 7860, host: str = "127.0.0.1", max_tries: int = 40) -> int:
-    """Return ``preferred`` if free, otherwise the next available TCP port."""
+    """Return ``preferred`` if free, otherwise the next available TCP port.
+
+    Deliberately avoids SO_REUSEADDR so Windows does not falsely report an in-use port as free.
+    """
     for offset in range(max_tries):
         port = preferred + offset
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
                 s.bind((host, port))
                 return port
@@ -52,6 +55,38 @@ def find_free_port(preferred: int = 7860, host: str = "127.0.0.1", max_tries: in
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind((host, 0))
         return int(s.getsockname()[1])
+
+
+async def terminate_process_tree(
+    proc: asyncio.subprocess.Process | None,
+    grace_seconds: float = 5.0,
+) -> None:
+    """Cleanly and non-blockingly terminate a subprocess tree on both Linux and Windows."""
+    if proc is None or proc.returncode is not None:
+        return
+    try:
+        if is_windows():
+            killer = await asyncio.create_subprocess_exec(
+                "taskkill",
+                "/F",
+                "/T",
+                "/PID",
+                str(proc.pid),
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+            await asyncio.wait_for(killer.wait(), timeout=grace_seconds)
+        else:
+            os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+            try:
+                await asyncio.wait_for(proc.wait(), timeout=grace_seconds)
+            except asyncio.TimeoutError:
+                os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+    except Exception:
+        with contextlib.suppress(Exception):
+            proc.kill()
+    with contextlib.suppress(Exception):
+        await asyncio.wait_for(proc.wait(), timeout=2.0)
 
 
 def resolve_launch_command(
@@ -101,7 +136,6 @@ def resolve_launch_command(
         if expanded != "":
             cmd.append(expanded)
 
-    # Append structured native_runner input values
     if input_values:
         for field_spec in mode.inputs:
             val = input_values.get(field_spec.name)
@@ -117,7 +151,6 @@ def resolve_launch_command(
                 if field_spec.flag:
                     cmd.extend([field_spec.flag, sval])
                 else:
-                    # Positional argument (e.g., TripoSR run.py <image>)
                     cmd.append(sval)
 
     if mode.working_dir == "repo" and repo_dir.exists():
@@ -142,7 +175,7 @@ def resolve_launch_command(
     return cmd, cwd, env
 
 
-@dataclass
+@dataclass(slots=True)
 class ManagedProcess:
     space_id: str
     space_name: str
@@ -158,8 +191,8 @@ class ManagedProcess:
     log_path: Path | None = None
     logs: deque[str] = field(default_factory=lambda: deque(maxlen=1500))
     process: asyncio.subprocess.Process | None = None
-    _reader_task: asyncio.Task | None = None
-    _health_task: asyncio.Task | None = None
+    _reader_task: asyncio.Task[None] | None = None
+    _health_task: asyncio.Task[None] | None = None
 
     @property
     def pid(self) -> int | None:
@@ -176,6 +209,14 @@ class ProcessSupervisor:
     def __init__(self) -> None:
         self.processes: dict[str, ManagedProcess] = {}
         self._listeners: list[LogListener] = []
+        self._locks: dict[str, asyncio.Lock] = {}
+
+    def _lock_for(self, space_id: str) -> asyncio.Lock:
+        lock = self._locks.get(space_id)
+        if lock is None:
+            lock = asyncio.Lock()
+            self._locks[space_id] = lock
+        return lock
 
     def add_listener(self, cb: LogListener) -> None:
         if cb not in self._listeners:
@@ -187,10 +228,8 @@ class ProcessSupervisor:
 
     def _emit(self, space_id: str, line: str) -> None:
         for cb in list(self._listeners):
-            try:
+            with contextlib.suppress(Exception):
                 cb(space_id, line)
-            except Exception:
-                pass
 
     def is_running(self, space_id: str) -> bool:
         mp = self.processes.get(space_id)
@@ -208,65 +247,66 @@ class ProcessSupervisor:
         preferred_port: int | None = None,
         model_path: Path | None = None,
     ) -> ManagedProcess:
-        if self.is_running(recipe.id):
-            return self.processes[recipe.id]
+        async with self._lock_for(recipe.id):
+            if self.is_running(recipe.id):
+                return self.processes[recipe.id]
 
-        mode = recipe.launch.modes[mode_key]
-        port: int | None = None
-        url: str | None = None
-        if mode.default_port is not None or preferred_port is not None:
-            port = find_free_port(preferred_port or mode.default_port or 7860, host=host)
-            url = f"http://{host}:{port}"
+            mode = recipe.launch.modes[mode_key]
+            port: int | None = None
+            url: str | None = None
+            if mode.default_port is not None or preferred_port is not None:
+                port = find_free_port(preferred_port or mode.default_port or 7860, host=host)
+                url = f"http://{host}:{port}"
 
-        cmd, cwd, env = resolve_launch_command(
-            recipe=recipe,
-            mode=mode,
-            compat=compat,
-            host=host,
-            port=port,
-            model_path=model_path,
-        )
+            cmd, cwd, env = resolve_launch_command(
+                recipe=recipe,
+                mode=mode,
+                compat=compat,
+                host=host,
+                port=port,
+                model_path=model_path,
+            )
 
-        ensure_base_dirs()
-        log_path = get_logs_dir() / f"run-{recipe.id}.log"
+            ensure_base_dirs()
+            log_path = get_logs_dir() / f"run-{recipe.id}.log"
 
-        kwargs: dict[str, Any] = {}
-        if is_windows():
-            kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-        else:
-            kwargs["start_new_session"] = True
+            kwargs: dict[str, Any] = {}
+            if is_windows():
+                kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+            else:
+                kwargs["start_new_session"] = True
 
-        proc = await asyncio.create_subprocess_exec(
-            *cmd,
-            cwd=str(cwd),
-            env=env,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.STDOUT,
-            **kwargs,
-        )
+            proc = await asyncio.create_subprocess_exec(
+                *cmd,
+                cwd=str(cwd),
+                env=env,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.STDOUT,
+                **kwargs,
+            )
 
-        mp = ManagedProcess(
-            space_id=recipe.id,
-            space_name=recipe.name,
-            mode_key=mode_key,
-            command=cmd,
-            cwd=cwd,
-            host=host,
-            port=port,
-            url=url,
-            log_path=log_path,
-            process=proc,
-        )
-        mp.logs.append(f"[LocalSpace] Launching: {' '.join(cmd)}")
-        self.processes[recipe.id] = mp
+            mp = ManagedProcess(
+                space_id=recipe.id,
+                space_name=recipe.name,
+                mode_key=mode_key,
+                command=cmd,
+                cwd=cwd,
+                host=host,
+                port=port,
+                url=url,
+                log_path=log_path,
+                process=proc,
+            )
+            mp.logs.append(f"[LocalSpace] Launching: {' '.join(cmd)}")
+            self.processes[recipe.id] = mp
 
-        ready_re = re.compile(mode.ready_pattern, re.IGNORECASE) if mode.ready_pattern else None
-        mp._reader_task = asyncio.create_task(self._read_stream(mp, ready_re))
-        if url:
-            mp._health_task = asyncio.create_task(self._probe_health(mp, mode.health_path))
-        return mp
+            ready_re = re.compile(mode.ready_pattern, re.IGNORECASE) if mode.ready_pattern else None
+            mp._reader_task = asyncio.create_task(self._read_stream(mp, ready_re))
+            if url:
+                mp._health_task = asyncio.create_task(self._probe_health(mp, mode.health_path))
+            return mp
 
-    async def _read_stream(self, mp: ManagedProcess, ready_re: re.Pattern | None) -> None:
+    async def _read_stream(self, mp: ManagedProcess, ready_re: re.Pattern[str] | None) -> None:
         assert mp.process and mp.process.stdout
         log_fh = mp.log_path.open("w", encoding="utf-8") if mp.log_path else None
         try:
@@ -281,11 +321,17 @@ class ProcessSupervisor:
                     log_fh.flush()
                 if mp.status == "starting" and ready_re and ready_re.search(line):
                     mp.status = "running"
+                    self._emit(mp.space_id, f"[LocalSpace] Ready{f' at {mp.url}' if mp.url else ''}")
                 self._emit(mp.space_id, line)
+        except asyncio.CancelledError:
+            pass
         finally:
             if log_fh:
                 log_fh.close()
-            rc = await mp.process.wait()
+            if mp.process.returncode is None:
+                rc = await mp.process.wait()
+            else:
+                rc = mp.process.returncode
             mp.exit_code = rc
             if mp.status != "stopped":
                 mp.status = "stopped" if rc == 0 else "error"
@@ -295,19 +341,22 @@ class ProcessSupervisor:
         if not mp.url:
             return
         probe_url = mp.url.rstrip("/") + "/" + health_path.lstrip("/")
-        async with httpx.AsyncClient(timeout=2.0) as client:
-            for _ in range(180):
-                if mp.status in ("running", "stopped", "error"):
-                    return
-                try:
-                    resp = await client.get(probe_url)
-                    if resp.status_code < 500:
-                        mp.status = "running"
-                        self._emit(mp.space_id, f"[LocalSpace] Ready at {mp.url}")
+        try:
+            async with httpx.AsyncClient(timeout=2.0) as client:
+                for _ in range(180):
+                    if mp.status in ("running", "stopped", "error"):
                         return
-                except Exception:
-                    pass
-                await asyncio.sleep(1.0)
+                    try:
+                        resp = await client.get(probe_url)
+                        if resp.status_code < 500:
+                            mp.status = "running"
+                            self._emit(mp.space_id, f"[LocalSpace] Ready at {mp.url}")
+                            return
+                    except Exception:
+                        pass
+                    await asyncio.sleep(1.0)
+        except asyncio.CancelledError:
+            return
 
     async def stop(self, space_id: str) -> bool:
         mp = self.processes.get(space_id)
@@ -316,27 +365,15 @@ class ProcessSupervisor:
         mp.status = "stopped"
         if mp._health_task and not mp._health_task.done():
             mp._health_task.cancel()
-        if mp.process.returncode is None:
-            try:
-                if is_windows():
-                    subprocess.run(
-                        ["taskkill", "/F", "/T", "/PID", str(mp.process.pid)],
-                        capture_output=True,
-                        check=False,
-                    )
-                else:
-                    os.killpg(os.getpgid(mp.process.pid), signal.SIGTERM)
-                    try:
-                        await asyncio.wait_for(mp.process.wait(), timeout=5.0)
-                    except asyncio.TimeoutError:
-                        os.killpg(os.getpgid(mp.process.pid), signal.SIGKILL)
-            except Exception:
-                try:
-                    mp.process.kill()
-                except Exception:
-                    pass
+            with contextlib.suppress(asyncio.CancelledError):
+                await mp._health_task
+        await terminate_process_tree(mp.process)
+        if mp._reader_task and not mp._reader_task.done():
+            with contextlib.suppress(asyncio.TimeoutError, asyncio.CancelledError):
+                await asyncio.wait_for(mp._reader_task, timeout=2.0)
         return True
 
     async def stop_all(self) -> None:
-        for sid in list(self.processes.keys()):
-            await self.stop(sid)
+        ids = list(self.processes.keys())
+        if ids:
+            await asyncio.gather(*(self.stop(sid) for sid in ids), return_exceptions=True)

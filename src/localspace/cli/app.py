@@ -27,6 +27,7 @@ from localspace.engine.models import (
     get_expected_model_path,
     get_vault_disk_usage_bytes,
     is_model_downloaded,
+    select_model_for_space,
 )
 from localspace.engine.process import ProcessSupervisor, resolve_launch_command
 from localspace.paths import get_models_dir, get_user_recipes_dir
@@ -37,7 +38,6 @@ from localspace.recipes.loader import (
     load_recipe_file,
     scaffold_recipe,
 )
-from localspace.recipes.schema import ModelSpec
 from localspace.state import load_config, load_space_state
 from localspace.system.compat import evaluate_compatibility, resolve_compute_plan
 from localspace.system.probe import probe_system
@@ -332,10 +332,17 @@ def run(
                         default=str(field_spec.default or field_spec.options[0]),
                     )
                 else:
-                    input_values[field_spec.name] = Prompt.ask(
+                    val = Prompt.ask(
                         f"[bold cyan]{field_spec.label}[/bold cyan]",
                         default=str(field_spec.default or ""),
                     )
+                    if field_spec.type == "file" and len(val) >= 2 and val[0] == val[-1] and val[0] in ('"', "'"):
+                        val = val[1:-1].strip()
+                    input_values[field_spec.name] = val
+
+            if field_spec.required and not input_values.get(field_spec.name):
+                console.print(f"[bold red]Missing required parameter:[/bold red] {field_spec.name} ({field_spec.label})")
+                raise typer.Exit(1) from None
 
         cmd, cwd, env = resolve_launch_command(
             recipe=recipe,
@@ -354,20 +361,29 @@ def run(
             encoding="utf-8",
             errors="replace",
         )
-        assert proc.stdout is not None
         outputs: list[Path] = []
-        for line in proc.stdout:
-            clean = line.rstrip("\r\n")
-            if clean.startswith("LOCALSPACE_OUTPUT:"):
-                outputs.append(Path(clean.split(":", 1)[1].strip()))
-            else:
-                console.print(clean)
-        rc = proc.wait()
+        try:
+            assert proc.stdout is not None
+            for line in proc.stdout:
+                clean = line.rstrip("\r\n")
+                if clean.startswith("LOCALSPACE_OUTPUT:"):
+                    outputs.append(Path(clean.split(":", 1)[1].strip()))
+                else:
+                    console.print(clean, markup=False)
+            rc = proc.wait()
+        except KeyboardInterrupt:
+            console.print("\n[yellow]Interrupted — terminating child process...[/yellow]")
+            proc.terminate()
+            try:
+                proc.wait(timeout=3.0)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+            raise typer.Exit(130) from None
+
         if rc != 0:
             console.print(f"[bold red]Exited with code {rc}[/bold red]")
             raise typer.Exit(rc)
 
-        # Render inline terminal previews for image / audio outputs!
         for out_path in outputs:
             if not out_path.exists():
                 continue
@@ -393,21 +409,16 @@ def run(
     # ── WebUI or Native Chat Server Mode ──────────────────────────────────────
     model_path: Path | None = None
     if any("{model_path}" in tok for tok in mspec.command) and recipe.models:
-        chosen_model: ModelSpec | None = None
-        for m in recipe.models:
-            if is_model_downloaded(recipe.id, m):
-                chosen_model = m
-                break
-        if chosen_model is None:
-            for m in recipe.models:
-                if m.id == compat.recommended_model_id:
-                    chosen_model = m
-                    break
-        chosen_model = chosen_model or recipe.models[0]
-        model_path = get_expected_model_path(recipe.id, chosen_model)
-        if not is_model_downloaded(recipe.id, chosen_model):
-            console.print(f"[cyan]⬇ Downloading recommended model: {chosen_model.name} ({chosen_model.size_gb:.1f} GB)...[/cyan]")
-            model_path = download_model(recipe, chosen_model, hf_token=load_config().huggingface_token)
+        chosen_model = select_model_for_space(recipe, compat)
+        if chosen_model is not None:
+            model_path = get_expected_model_path(recipe.id, chosen_model)
+            if not is_model_downloaded(recipe.id, chosen_model):
+                console.print(
+                    f"[cyan]⬇ Downloading recommended model: {chosen_model.name} ({chosen_model.size_gb:.1f} GB)...[/cyan]"
+                )
+                model_path = download_model(
+                    recipe, chosen_model, hf_token=load_config().huggingface_token
+                )
 
     async def _run_supervised() -> None:
         sup = ProcessSupervisor()

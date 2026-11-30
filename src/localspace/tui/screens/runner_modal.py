@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import os
-import signal
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -16,10 +14,18 @@ from textual.screen import ModalScreen
 from textual.widgets import Button, Input, RichLog, Select, Static, Switch, TextArea
 
 from localspace.engine.media import render_image_halfblock, render_wav_waveform
-from localspace.engine.process import resolve_launch_command
+from localspace.engine.process import resolve_launch_command, terminate_process_tree
 from localspace.paths import is_windows
 from localspace.recipes.schema import LaunchModeSpec, Recipe
 from localspace.system.compat import CompatibilityReport
+
+
+def _clean_path_input(raw: str) -> str:
+    """Strip surrounding quotes added when dragging files into Windows/Linux terminals."""
+    s = raw.strip()
+    if len(s) >= 2 and s[0] == s[-1] and s[0] in ('"', "'"):
+        return s[1:-1].strip()
+    return s
 
 
 class RunnerModal(ModalScreen[None]):
@@ -40,6 +46,7 @@ class RunnerModal(ModalScreen[None]):
         self._mode = mode
         self._compat = compat
         self._proc: asyncio.subprocess.Process | None = None
+        self._run_task: asyncio.Task[None] | None = None
         self._running = False
 
     def compose(self) -> ComposeResult:
@@ -61,7 +68,11 @@ class RunnerModal(ModalScreen[None]):
                         wid = f"field-{inp.name}"
                         if inp.type == "select":
                             opts = [(opt, opt) for opt in inp.options]
-                            val = str(inp.default) if inp.default in inp.options else (inp.options[0] if inp.options else Select.BLANK)
+                            val = (
+                                str(inp.default)
+                                if inp.default in inp.options
+                                else (inp.options[0] if inp.options else Select.BLANK)
+                            )
                             yield Select(opts, value=val, id=wid, allow_blank=False)
                         elif inp.type == "bool":
                             yield Switch(value=bool(inp.default), id=wid)
@@ -99,10 +110,16 @@ class RunnerModal(ModalScreen[None]):
             elif inp.type == "textarea":
                 values[inp.name] = self.query_one(wid, TextArea).text.strip()
             else:
-                values[inp.name] = self.query_one(wid, Input).value.strip()
+                raw_val = self.query_one(wid, Input).value
+                values[inp.name] = _clean_path_input(raw_val) if inp.type == "file" else raw_val.strip()
 
             if inp.required and not values[inp.name]:
                 errors.append(f"'{inp.label}' is required.")
+            if inp.type == "number" and values[inp.name]:
+                try:
+                    float(values[inp.name])
+                except ValueError:
+                    errors.append(f"'{inp.label}' must be a valid number.")
             if inp.type == "file" and values[inp.name]:
                 p = Path(str(values[inp.name])).expanduser()
                 if not p.exists():
@@ -156,18 +173,21 @@ class RunnerModal(ModalScreen[None]):
                     break
                 line = raw.decode("utf-8", errors="replace").rstrip("\r\n")
                 if line.startswith("LOCALSPACE_OUTPUT:"):
-                    out_path = Path(line.split(":", 1)[1].strip())
-                    outputs.append(out_path)
-                else:
+                    outputs.append(Path(line.split(":", 1)[1].strip()))
+                elif self.is_mounted:
                     log.write(line)
             rc = await self._proc.wait()
-            if rc == 0:
-                log.write("✓ Completed successfully!")
-                self._render_outputs(outputs)
-            else:
-                log.write(f"✖ Process exited with code {rc}")
+            if self.is_mounted:
+                if rc == 0:
+                    log.write("✓ Completed successfully!")
+                    await self._render_outputs(outputs)
+                else:
+                    log.write(f"✖ Process exited with code {rc}")
+        except asyncio.CancelledError:
+            await terminate_process_tree(self._proc)
         except Exception as exc:
-            log.write(f"✖ Error: {exc}")
+            if self.is_mounted:
+                log.write(f"✖ Error: {exc}")
         finally:
             self._running = False
             self._proc = None
@@ -175,7 +195,7 @@ class RunnerModal(ModalScreen[None]):
                 self.query_one("#btn-runner-go", Button).disabled = False
                 self.query_one("#btn-runner-stop", Button).disabled = True
 
-    def _render_outputs(self, outputs: list[Path]) -> None:
+    async def _render_outputs(self, outputs: list[Path]) -> None:
         if not outputs or not self.is_mounted:
             return
         preview = self.query_one("#runner-preview", Static)
@@ -185,34 +205,31 @@ class RunnerModal(ModalScreen[None]):
         ext = first.suffix.lower()
         if ext in (".png", ".jpg", ".jpeg", ".webp", ".bmp"):
             try:
-                art = render_image_halfblock(first, max_width=52, max_height=14)
-                combined = Text()
-                combined.append(f"Image Output: {first}\n", style="bold green")
-                combined.append_text(art)
-                preview.update(combined)
+                art = await asyncio.to_thread(render_image_halfblock, first, 52, 14)
+                if self.is_mounted:
+                    combined = Text()
+                    combined.append(f"Image Output: {first}\n", style="bold green")
+                    combined.append_text(art)
+                    preview.update(combined)
                 return
             except Exception:
                 pass
         if ext == ".wav":
-            wf = render_wav_waveform(first, width=48)
-            preview.update(Text(f"🔊 {first}\n{wf}", style="bold cyan"))
+            wf = await asyncio.to_thread(render_wav_waveform, first, 48)
+            if self.is_mounted:
+                preview.update(Text(f"🔊 {first}\n{wf}", style="bold cyan"))
             return
         listing = "\n".join(f"• {p}" for p in outputs)
         preview.update(Text(f"Saved Output(s):\n{listing}", style="bold green"))
 
     async def _stop_proc(self) -> None:
-        if self._proc and self._proc.returncode is None:
-            try:
-                if is_windows():
-                    subprocess.run(["taskkill", "/F", "/T", "/PID", str(self._proc.pid)], check=False)
-                else:
-                    os.killpg(os.getpgid(self._proc.pid), signal.SIGTERM)
-            except Exception:
-                self._proc.kill()
+        await terminate_process_tree(self._proc)
+        if self._run_task and not self._run_task.done():
+            self._run_task.cancel()
 
     async def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "btn-runner-go" and not self._running:
-            asyncio.create_task(self._execute_runner())
+            self._run_task = asyncio.create_task(self._execute_runner())
         elif event.button.id == "btn-runner-stop":
             await self._stop_proc()
         elif event.button.id == "btn-runner-close":

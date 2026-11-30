@@ -62,6 +62,14 @@ class SpaceDetailPanel(VerticalScroll):
     def compose(self) -> ComposeResult:
         yield Static("Select a Space from the catalog to inspect hardware fit and launch.", id="detail-empty")
 
+    def show_empty(self, message: str) -> None:
+        self._recipe = None
+        self.run_worker(self._rebuild_empty(message), exclusive=True)
+
+    async def _rebuild_empty(self, message: str) -> None:
+        await self.remove_children()
+        await self.mount(Static(message, id="detail-empty"))
+
     def show_space(
         self,
         recipe: Recipe,

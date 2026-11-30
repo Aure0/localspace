@@ -5,6 +5,18 @@ All notable changes to **LocalSpace** are documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/) and updates its
 documentation in [`docs/`](docs/README.md) alongside every feature, recipe, or CLI change.
 
+## [Unreleased]
+
+### Optimized & Hardened
+- **Parallel Hardware Probing (`system/probe.py`)**: Runs `nvidia-smi` banner/CSV queries, `nvcc`, and `uv`/`git`/`ffmpeg` tool checks concurrently via `ThreadPoolExecutor`, streams `/proc/cpuinfo` block-0 only, and walks disk ancestors for non-existent custom `LOCALSPACE_HOME` paths.
+- **Resilient HTTP Layer (`localspace/http.py`)**: Shared exponential-backoff retry client with atomic HTTP `Range` resumable downloads and actionable GitHub/HuggingFace rate-limit/auth errors.
+- **PyTorch Constraint Locking (`engine/installer.py`)**: Pins exact installed `torch`/`torchvision`/`torchaudio` versions into `.localspace-torch-constraints.txt` before installing upstream requirements so PyPI can never overwrite CUDA wheels with CPU wheels.
+- **Streaming Low-RAM & Traversal-Safe Extraction**: Stream-copies archives (`shutil.copyfileobj`) into atomic staging directories with Zip-Slip, symlink-escape, and strict `space_id`/`safe_subpath` validation.
+- **Crash-Safe Atomic Persistence (`state.py`, `paths.py`)**: All JSON and YAML state writes use temp-file + `os.replace()`; `load_space_state` verifies the venv Python executable exists; `build_managed_env` deduplicates `PATH`.
+- **50× Faster Terminal Image Previews (`engine/media.py`)**: Resizes RGBA images *before* alpha-checkerboard compositing (<1 ms on 4K images), closes PIL handles deterministically, and uses fast strided `array('h')` RMS WAV waveforms.
+- **Lag-Free TUI & Non-Blocking Supervision (`tui/`, `engine/process.py`)**: Cached in-memory space state & lowercase search index (zero disk I/O per keystroke), built-in recipe LRU cache, per-space async start locks, concurrent `stop_all`, non-blocking Windows `taskkill`, `ChatModal` health-timeout guard & task cleanup, dragged-file quote stripping, and cached Spandrel/rembg sessions in `upscale_cutout_runner.py`.
+- **CI Polish**: Upgraded workflow actions (`checkout@v5`, `setup-uv@v6` with `pyproject.toml` cache glob) for clean zero-warning cross-platform runs.
+
 ## [0.1.0] - 2026-11-30
 
 ### Added

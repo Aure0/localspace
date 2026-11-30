@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import time
 import webbrowser
@@ -16,7 +17,12 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
 from textual.widgets import Button, Input, RichLog, Static
 
-from localspace.engine.models import download_model, get_expected_model_path, is_model_downloaded
+from localspace.engine.models import (
+    download_model,
+    get_expected_model_path,
+    is_model_downloaded,
+    select_model_for_space,
+)
 from localspace.engine.process import ManagedProcess, ProcessSupervisor
 from localspace.recipes.schema import ModelSpec, Recipe
 from localspace.system.compat import CompatibilityReport
@@ -33,28 +39,24 @@ class ChatModal(ModalScreen[None]):
         compat: CompatibilityReport,
         supervisor: ProcessSupervisor,
         host: str = "127.0.0.1",
+        hf_token: str | None = None,
     ) -> None:
         super().__init__()
         self._recipe = recipe
         self._compat = compat
         self._supervisor = supervisor
         self._host = host
+        self._hf_token = hf_token
         self._messages: list[dict[str, str]] = [
-            {"role": "system", "content": "You are a helpful, concise local AI assistant running via LocalSpace."}
+            {
+                "role": "system",
+                "content": "You are a helpful, concise local AI assistant running via LocalSpace.",
+            }
         ]
         self._mp: ManagedProcess | None = None
         self._busy = False
-        self._model_spec: ModelSpec | None = self._pick_model()
-
-    def _pick_model(self) -> ModelSpec | None:
-        # Prefer already-downloaded model, else hardware-recommended model
-        for m in self._recipe.models:
-            if is_model_downloaded(self._recipe.id, m):
-                return m
-        for m in self._recipe.models:
-            if m.id == self._compat.recommended_model_id:
-                return m
-        return self._recipe.models[0] if self._recipe.models else None
+        self._model_spec: ModelSpec | None = select_model_for_space(recipe, compat)
+        self._startup_task: asyncio.Task[None] | None = None
 
     def compose(self) -> ComposeResult:
         model_label = self._model_spec.name if self._model_spec else "Local LLM"
@@ -66,7 +68,11 @@ class ChatModal(ModalScreen[None]):
             yield Static("Starting local inference engine...", id="chat-status")
             yield RichLog(id="chat-history", highlight=True, markup=False, wrap=True)
             with Horizontal(id="chat-input-row"):
-                yield Input(placeholder="Ask anything locally... (Enter to send)", id="chat-prompt", disabled=True)
+                yield Input(
+                    placeholder="Ask anything locally... (Enter to send)",
+                    id="chat-prompt",
+                    disabled=True,
+                )
                 yield Button("Send", id="btn-chat-send", variant="primary", disabled=True)
             with Horizontal(classes="modal-footer"):
                 yield Button("🌐 Open WebUI", id="btn-chat-webui", variant="default", disabled=True)
@@ -74,7 +80,11 @@ class ChatModal(ModalScreen[None]):
                 yield Button("Close", id="btn-chat-close", variant="primary")
 
     def on_mount(self) -> None:
-        asyncio.create_task(self._ensure_server_ready())
+        self._startup_task = asyncio.create_task(self._ensure_server_ready())
+
+    def on_unmount(self) -> None:
+        if self._startup_task and not self._startup_task.done():
+            self._startup_task.cancel()
 
     def _set_status(self, msg: str) -> None:
         if self.is_mounted:
@@ -91,7 +101,15 @@ class ChatModal(ModalScreen[None]):
                 f"⬇ Downloading recommended model: {self._model_spec.name} ({self._model_spec.size_gb:.1f} GB)..."
             )
             try:
-                model_path = await asyncio.to_thread(download_model, self._recipe, self._model_spec)
+                model_path = await asyncio.to_thread(
+                    download_model,
+                    self._recipe,
+                    self._model_spec,
+                    None,
+                    self._hf_token,
+                )
+            except asyncio.CancelledError:
+                return
             except Exception as exc:
                 self._set_status(f"✖ Model download failed: {exc}")
                 return
@@ -109,35 +127,54 @@ class ChatModal(ModalScreen[None]):
             self._set_status(f"✖ Failed to launch llama-server: {exc}")
             return
 
-        # Poll /health until ready
-        assert self._mp.url
-        health_url = f"{self._mp.url}/health"
-        async with httpx.AsyncClient(timeout=2.0) as client:
-            for _ in range(120):
-                if not self.is_mounted:
-                    return
-                if self._mp.status == "error":
-                    self._set_status(f"✖ llama-server exited unexpectedly (code {self._mp.exit_code}). Check Running tab.")
-                    return
-                try:
-                    r = await client.get(health_url)
-                    if r.status_code == 200:
-                        self._mp.status = "running"
-                        break
-                except Exception:
-                    pass
-                await asyncio.sleep(0.75)
+        if not self._mp.url:
+            self._set_status("✖ llama-server did not expose a local HTTP URL.")
+            return
 
-        if self.is_mounted:
-            self._set_status(f"● Ready · {self._model_spec.name} · {self._mp.url}")
-            prompt_in = self.query_one("#chat-prompt", Input)
-            prompt_in.disabled = False
-            prompt_in.focus()
-            self.query_one("#btn-chat-send", Button).disabled = False
-            self.query_one("#btn-chat-webui", Button).disabled = False
-            self.query_one("#chat-history", RichLog).write(
-                Text("✦ Connected to local llama-server. Your prompts never leave this machine.\n", style="dim cyan")
+        health_url = f"{self._mp.url}/health"
+        server_ready = False
+        try:
+            async with httpx.AsyncClient(timeout=2.0) as client:
+                for _ in range(120):
+                    if not self.is_mounted:
+                        return
+                    if self._mp.status in ("error", "stopped"):
+                        self._set_status(
+                            f"✖ llama-server exited unexpectedly (code {self._mp.exit_code}). Check Running tab."
+                        )
+                        return
+                    try:
+                        r = await client.get(health_url)
+                        if r.status_code == 200:
+                            self._mp.status = "running"
+                            server_ready = True
+                            break
+                    except Exception:
+                        pass
+                    await asyncio.sleep(0.75)
+        except asyncio.CancelledError:
+            return
+
+        if not self.is_mounted:
+            return
+        if not server_ready:
+            self._set_status(
+                "✖ Timed out waiting for llama-server /health. Check the Running tab for server logs."
             )
+            return
+
+        self._set_status(f"● Ready · {self._model_spec.name} · {self._mp.url}")
+        prompt_in = self.query_one("#chat-prompt", Input)
+        prompt_in.disabled = False
+        prompt_in.focus()
+        self.query_one("#btn-chat-send", Button).disabled = False
+        self.query_one("#btn-chat-webui", Button).disabled = False
+        self.query_one("#chat-history", RichLog).write(
+            Text(
+                "✦ Connected to local llama-server. Your prompts never leave this machine.\n",
+                style="dim cyan",
+            )
+        )
 
     async def _send_prompt(self) -> None:
         if self._busy or not self._mp or not self._mp.url:
@@ -157,10 +194,12 @@ class ChatModal(ModalScreen[None]):
 
         t0 = time.perf_counter()
         chunks: list[str] = []
+        token_count = 0
         self._set_status("Thinking locally...")
         try:
-            async with httpx.AsyncClient(timeout=180.0) as client:
-                async with client.stream(
+            async with (
+                httpx.AsyncClient(timeout=180.0) as client,
+                client.stream(
                     "POST",
                     f"{self._mp.url}/v1/chat/completions",
                     json={
@@ -168,25 +207,30 @@ class ChatModal(ModalScreen[None]):
                         "stream": True,
                         "temperature": 0.7,
                     },
-                ) as resp:
-                    resp.raise_for_status()
-                    async for line in resp.aiter_lines():
-                        if not line.startswith("data: "):
-                            continue
-                        payload = line[6:].strip()
-                        if payload == "[DONE]":
-                            break
-                        try:
-                            data = json.loads(payload)
-                            delta = data["choices"][0]["delta"].get("content", "")
-                            if delta:
-                                chunks.append(delta)
-                        except Exception:
-                            continue
+                ) as resp,
+            ):
+                resp.raise_for_status()
+                async for line in resp.aiter_lines():
+                    if not line.startswith("data: "):
+                        continue
+                    payload = line[6:].strip()
+                    if payload == "[DONE]":
+                        break
+                    with contextlib.suppress(Exception):
+                        data = json.loads(payload)
+                        delta = data["choices"][0]["delta"].get("content", "")
+                        if delta:
+                            chunks.append(delta)
+                            token_count += 1
+                            if token_count % 12 == 0:
+                                el = max(0.01, time.perf_counter() - t0)
+                                self._set_status(
+                                    f"Streaming locally... {token_count} chunks ({token_count / el:.1f}/s)"
+                                )
             reply = "".join(chunks).strip()
             self._messages.append({"role": "assistant", "content": reply})
             elapsed = max(0.01, time.perf_counter() - t0)
-            approx_toks = max(1, len(reply.split()) * 1.3)
+            approx_toks = max(token_count, int(len(reply.split()) * 1.3))
             hist.write(Text("Assistant:", style="bold green"))
             hist.write(Markdown(reply))
             self._set_status(
@@ -214,13 +258,13 @@ class ChatModal(ModalScreen[None]):
             self._messages = self._messages[:1]
             self.query_one("#chat-history", RichLog).clear()
         elif bid == "btn-chat-webui" and self._mp and self._mp.url:
-            try:
+            with contextlib.suppress(Exception):
                 webbrowser.open(self._mp.url)
-            except Exception:
-                pass
             self.app.notify(f"WebUI URL: {self._mp.url}", title="llama.cpp")
         elif bid == "btn-chat-close":
-            self.dismiss(None)
+            self.action_close_chat()
 
     def action_close_chat(self) -> None:
+        if self._startup_task and not self._startup_task.done():
+            self._startup_task.cancel()
         self.dismiss(None)

@@ -1,4 +1,4 @@
-"""Persistent application configuration and per-space installation state."""
+"""Persistent application configuration and crash-safe per-space installation state."""
 
 from __future__ import annotations
 
@@ -10,10 +10,12 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from localspace.paths import (
+    atomic_write_text,
     ensure_base_dirs,
     get_config_file,
     get_space_state_file,
     get_spaces_dir,
+    get_venv_python,
 )
 
 
@@ -68,8 +70,7 @@ def load_config() -> AppConfig:
 
 def save_config(config: AppConfig) -> None:
     ensure_base_dirs()
-    cfg_path = get_config_file()
-    cfg_path.write_text(config.model_dump_json(indent=2), encoding="utf-8")
+    atomic_write_text(get_config_file(), config.model_dump_json(indent=2))
 
 
 def load_space_state(space_id: str) -> SpaceInstallState:
@@ -78,24 +79,27 @@ def load_space_state(space_id: str) -> SpaceInstallState:
         try:
             data = json.loads(state_file.read_text(encoding="utf-8"))
             state = SpaceInstallState.model_validate(data)
-            # Sanity-check that expected artifacts still exist on disk
+            # Sanity-check that expected executables still exist on disk
             if state.status == "installed":
-                if state.venv_path and not Path(state.venv_path).exists():
+                if state.venv_path and not get_venv_python(Path(state.venv_path)).exists():
                     state.status = "broken"
-                    state.last_error = "Virtual environment directory is missing."
+                    state.last_error = "Virtual environment Python executable is missing."
                 elif state.binary_path and not Path(state.binary_path).exists():
                     state.status = "broken"
                     state.last_error = "Installed binary is missing."
             return state
         except Exception:
-            return SpaceInstallState(space_id=space_id, status="broken", last_error="Corrupt state.json")
+            return SpaceInstallState(
+                space_id=space_id,
+                status="broken",
+                last_error="Corrupt state.json",
+            )
     return SpaceInstallState(space_id=space_id, status="not_installed")
 
 
 def save_space_state(state: SpaceInstallState) -> None:
     state_file = get_space_state_file(state.space_id)
-    state_file.parent.mkdir(parents=True, exist_ok=True)
-    state_file.write_text(state.model_dump_json(indent=2), encoding="utf-8")
+    atomic_write_text(state_file, state.model_dump_json(indent=2))
 
 
 def list_installed_states() -> dict[str, SpaceInstallState]:
@@ -105,6 +109,8 @@ def list_installed_states() -> dict[str, SpaceInstallState]:
         return results
     for child in sorted(spaces_dir.iterdir()):
         if child.is_dir() and (child / "state.json").exists():
-            st = load_space_state(child.name)
-            results[child.name] = st
+            try:
+                results[child.name] = load_space_state(child.name)
+            except ValueError:
+                continue
     return results

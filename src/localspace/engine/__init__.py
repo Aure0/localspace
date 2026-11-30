@@ -8,12 +8,14 @@ from localspace.engine.models import (
     get_expected_model_path,
     get_vault_disk_usage_bytes,
     is_model_downloaded,
+    select_model_for_space,
 )
 from localspace.engine.process import (
     ManagedProcess,
     ProcessSupervisor,
     find_free_port,
     resolve_launch_command,
+    terminate_process_tree,
 )
 
 __all__ = [
@@ -30,5 +32,7 @@ __all__ = [
     "render_image_halfblock",
     "render_wav_waveform",
     "resolve_launch_command",
+    "select_model_for_space",
+    "terminate_process_tree",
     "uninstall_space",
 ]

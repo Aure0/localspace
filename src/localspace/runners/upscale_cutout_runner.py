@@ -26,21 +26,36 @@ def _ensure_upscaler_weights(models_dir: Path, scale: int) -> Path:
     return Path(downloaded)
 
 
-def _upscale_image(img, models_dir: Path, scale: int, device: str, tile: int = 512):
-    import numpy as np
+_UPSCALER_CACHE: dict[tuple[int, str], tuple] = {}
+_REMBG_CACHE: dict[str, object] = {}
+
+
+def _get_upscaler(models_dir: Path, scale: int, device: str):
     import spandrel
     import torch
-    from PIL import Image
+
+    dev = torch.device("cuda" if device == "cuda" and torch.cuda.is_available() else "cpu")
+    key = (scale, str(dev))
+    if key in _UPSCALER_CACHE:
+        return _UPSCALER_CACHE[key]
 
     weights = _ensure_upscaler_weights(models_dir, scale)
-    dev = torch.device("cuda" if device == "cuda" and torch.cuda.is_available() else "cpu")
     print(f"Loading Real-ESRGAN x{scale} via Spandrel on {dev}...", flush=True)
-
     model = spandrel.ModelLoader(device=dev).load_from_file(str(weights))
     model.eval()
     use_half = dev.type == "cuda"
     if use_half:
         model = model.half()
+    _UPSCALER_CACHE[key] = (model, dev, use_half)
+    return model, dev, use_half
+
+
+def _upscale_image(img, models_dir: Path, scale: int, device: str, tile: int = 512):
+    import numpy as np
+    import torch
+    from PIL import Image
+
+    model, dev, use_half = _get_upscaler(models_dir, scale, device)
 
     has_alpha = img.mode == "RGBA"
     alpha_band = img.split()[3] if has_alpha else None
@@ -55,7 +70,6 @@ def _upscale_image(img, models_dir: Path, scale: int, device: str, tile: int = 5
         if tile <= 0 or (h <= tile and w <= tile):
             out = model(tensor)
         else:
-            # Tiled inference to avoid VRAM OOM on large images
             pad = 16
             out = torch.zeros((1, 3, h * scale, w * scale), dtype=tensor.dtype, device=dev)
             for y in range(0, h, tile):
@@ -79,8 +93,11 @@ def _upscale_image(img, models_dir: Path, scale: int, device: str, tile: int = 5
 def _remove_bg(img, model_name: str):
     from rembg import new_session, remove
 
-    print(f"Removing background with {model_name}...", flush=True)
-    session = new_session(model_name)
+    session = _REMBG_CACHE.get(model_name)
+    if session is None:
+        print(f"Loading background removal model '{model_name}'...", flush=True)
+        session = new_session(model_name)
+        _REMBG_CACHE[model_name] = session
     return remove(img, session=session)
 
 
@@ -97,7 +114,8 @@ def run_process(args: argparse.Namespace) -> int:
     models_dir = Path(args.models_dir).expanduser().resolve()
 
     t0 = time.perf_counter()
-    img = Image.open(src)
+    with Image.open(src) as opened:
+        img = opened.copy()
     print(f"Loaded {src.name} ({img.width}x{img.height}, {img.mode})", flush=True)
 
     if args.task == "remove-bg":

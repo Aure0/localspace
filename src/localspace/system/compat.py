@@ -14,6 +14,22 @@ if TYPE_CHECKING:
 VramTier = Literal["cpu", "low", "medium", "high", "ultra"]
 CompatLevel = Literal["runs_great", "tight_fit", "cpu_slow", "unsupported"]
 
+# Ordered highest -> lowest PyTorch CUDA wheel thresholds
+_CUDA_WHEEL_TABLE: tuple[tuple[tuple[int, int], str], ...] = (
+    ((12, 8), "cu128"),
+    ((12, 6), "cu126"),
+    ((12, 4), "cu124"),
+    ((12, 1), "cu121"),
+    ((11, 8), "cu118"),
+)
+
+_LEGACY_CUDA_WHEEL_TABLE: tuple[tuple[tuple[int, int], str], ...] = (
+    ((12, 6), "cu126"),
+    ((12, 4), "cu124"),
+    ((12, 1), "cu121"),
+    ((11, 8), "cu118"),
+)
+
 
 class ComputePlan(BaseModel):
     """Resolved compute backend & package wheel strategy for this machine."""
@@ -27,6 +43,7 @@ class ComputePlan(BaseModel):
     gpu_name: str | None = None
     vram_gb: float = 0.0
     reason: str = "No NVIDIA CUDA GPU detected — using CPU backend."
+    warning: str | None = None
 
 
 class CompatibilityReport(BaseModel):
@@ -54,6 +71,24 @@ def _parse_ver(v: str | None) -> tuple[int, int] | None:
         return None
 
 
+def _vram_to_tier(vram_gb: float) -> VramTier:
+    if vram_gb >= 22.0:
+        return "ultra"
+    if vram_gb >= 11.0:
+        return "high"
+    if vram_gb >= 6.0:
+        return "medium"
+    return "low"
+
+
+def _select_cuda_tag(cuda_ver: tuple[int, int], legacy_arch: bool) -> str | None:
+    table = _LEGACY_CUDA_WHEEL_TABLE if legacy_arch else _CUDA_WHEEL_TABLE
+    for min_ver, tag in table:
+        if cuda_ver >= min_ver:
+            return tag
+    return None
+
+
 def resolve_compute_plan(profile: SystemProfile, force_cpu: bool = False) -> ComputePlan:
     """Select the exact safest PyTorch CUDA wheel index, ONNX package, and VRAM tier."""
     if force_cpu or not profile.has_cuda or profile.primary_gpu is None:
@@ -74,34 +109,16 @@ def resolve_compute_plan(profile: SystemProfile, force_cpu: bool = False) -> Com
     cuda_ver = _parse_ver(profile.cuda_driver_version or gpu.cuda_max_version)
     comp_cap = gpu.compute_cap_tuple
     vram = gpu.vram_total_gb
+    tier = _vram_to_tier(vram)
 
-    if vram >= 22.0:
-        tier: VramTier = "ultra"
-    elif vram >= 11.0:
-        tier = "high"
-    elif vram >= 6.0:
-        tier = "medium"
-    else:
-        tier = "low"
-
-    # Match driver CUDA version AND GPU architecture compute capability
-    # - Blackwell (sm_120+, RTX 50-series) requires cu128+
-    # - Older Maxwell/Pascal/Volta (sm <= 7.0) needs cu126 or cu124 (dropped from newer cu128+)
-    tag = "cu126"
-    note = ""
+    warning: str | None = None
     if cuda_ver is None:
         tag = "cu126"
         note = "Driver CUDA version unreadable; defaulting to stable cu126."
-    elif comp_cap is not None and comp_cap < (7, 5):
-        if cuda_ver >= (12, 6):
-            tag = "cu126"
-        elif cuda_ver >= (12, 4):
-            tag = "cu124"
-        elif cuda_ver >= (12, 1):
-            tag = "cu121"
-        elif cuda_ver >= (11, 8):
-            tag = "cu118"
-        else:
+    else:
+        legacy = comp_cap is not None and comp_cap < (7, 5)
+        tag_opt = _select_cuda_tag(cuda_ver, legacy_arch=legacy)
+        if tag_opt is None:
             return ComputePlan(
                 backend="cpu",
                 vram_tier="cpu",
@@ -111,31 +128,18 @@ def resolve_compute_plan(profile: SystemProfile, force_cpu: bool = False) -> Com
                 gpu_name=gpu.name,
                 vram_gb=vram,
                 reason=f"NVIDIA driver CUDA {profile.cuda_driver_version} is below 11.8 — falling back to CPU.",
+                warning="Update your NVIDIA driver to enable CUDA acceleration.",
             )
-        note = f"Legacy compute cap {gpu.compute_capability} detected; pinned to {tag} for full kernel support."
-    else:
-        if cuda_ver >= (12, 8):
-            tag = "cu128"
-        elif cuda_ver >= (12, 6):
-            tag = "cu126"
-        elif cuda_ver >= (12, 4):
-            tag = "cu124"
-        elif cuda_ver >= (12, 1):
-            tag = "cu121"
-        elif cuda_ver >= (11, 8):
-            tag = "cu118"
+        tag = tag_opt
+        if legacy:
+            note = f"Legacy compute cap {gpu.compute_capability} detected; pinned to {tag} for full kernel support."
         else:
-            return ComputePlan(
-                backend="cpu",
-                vram_tier="cpu",
-                torch_index_tag="cpu",
-                torch_index_url="https://download.pytorch.org/whl/cpu",
-                onnxruntime_package="onnxruntime",
-                gpu_name=gpu.name,
-                vram_gb=vram,
-                reason=f"NVIDIA driver CUDA {profile.cuda_driver_version} < 11.8 — update NVIDIA driver or use CPU.",
-            )
-        note = f"Matched NVIDIA {gpu.name} (Driver CUDA {profile.cuda_driver_version}) -> PyTorch {tag}."
+            note = f"Matched NVIDIA {gpu.name} (Driver CUDA {profile.cuda_driver_version}) -> PyTorch {tag}."
+            if comp_cap is not None and comp_cap >= (12, 0) and cuda_ver < (12, 8):
+                warning = (
+                    f"Blackwell GPU ({gpu.name}) works best with CUDA 12.8+ drivers; "
+                    f"current driver reports CUDA {profile.cuda_driver_version}."
+                )
 
     return ComputePlan(
         backend="cuda",
@@ -147,6 +151,7 @@ def resolve_compute_plan(profile: SystemProfile, force_cpu: bool = False) -> Com
         gpu_name=gpu.name,
         vram_gb=vram,
         reason=note,
+        warning=warning,
     )
 
 
@@ -158,24 +163,29 @@ def pick_recommended_model(
     """Pick the best default model for the user's hardware tier."""
     if not models:
         return None
-    # First check explicit tier match
     for m in models:
         if plan.vram_tier in m.default_for_tiers:
             return m
-    # Next pick the best model that fits in VRAM (or RAM if CPU)
     fitting: list[ModelSpec] = []
     for m in models:
         if plan.backend == "cuda":
             if m.min_vram_gb <= plan.vram_gb + 0.5 and m.min_ram_gb <= profile.ram_total_gb + 1.0:
                 fitting.append(m)
-        else:
-            if m.min_ram_gb <= profile.ram_total_gb + 1.0:
-                fitting.append(m)
+        elif m.min_ram_gb <= profile.ram_total_gb + 1.0:
+            fitting.append(m)
     if fitting:
-        # Prefer highest capability model that still comfortably fits
         return max(fitting, key=lambda x: (x.min_vram_gb, x.size_gb))
-    # Fallback to smallest model
     return min(models, key=lambda x: x.size_gb)
+
+
+def _resolve_tier_args(recipe: Recipe, tier: VramTier, backend: Literal["cuda", "cpu"]) -> list[str]:
+    if tier in recipe.launch.tier_args:
+        return list(recipe.launch.tier_args[tier])
+    if backend == "cuda":
+        for fallback in ("medium", "low", "high", "ultra"):
+            if fallback in recipe.launch.tier_args:
+                return list(recipe.launch.tier_args[fallback])
+    return list(recipe.launch.tier_args.get("cpu", []))
 
 
 def evaluate_compatibility(
@@ -187,8 +197,9 @@ def evaluate_compatibility(
     req = recipe.requirements
     reasons: list[str] = []
     warnings: list[str] = []
+    if plan.warning:
+        warnings.append(plan.warning)
 
-    # Platform check
     if profile.os_family not in req.platforms:
         return CompatibilityReport(
             space_id=recipe.id,
@@ -200,30 +211,19 @@ def evaluate_compatibility(
             reasons=[f"Recipe supports {', '.join(req.platforms)}; host is {profile.os_family}."],
         )
 
-    # Disk space warning
     if profile.disk_free_gb > 0 and profile.disk_free_gb < req.disk_gb:
         warnings.append(
             f"Low disk space: {profile.disk_free_gb:.1f} GB free, recommended {req.disk_gb:.1f} GB."
         )
 
-    # RAM warning
     if profile.ram_total_gb < req.min_ram_gb:
         warnings.append(
             f"System RAM ({profile.ram_total_gb:.1f} GB) is below recommended {req.min_ram_gb:.0f} GB."
         )
 
-    # Resolve launch args for current tier
-    tier_args = list(recipe.launch.tier_args.get(plan.vram_tier, []))
-    if not tier_args and plan.backend == "cuda":
-        # Fall back to closest defined GPU tier
-        for fallback_tier in ("medium", "low", "high", "ultra"):
-            if fallback_tier in recipe.launch.tier_args:
-                tier_args = list(recipe.launch.tier_args[fallback_tier])
-                break
-
+    tier_args = _resolve_tier_args(recipe, plan.vram_tier, plan.backend)
     rec_model = pick_recommended_model(recipe.models, profile, plan)
 
-    # Compute compatibility level
     if plan.backend == "cpu":
         if not req.cpu_supported:
             return CompatibilityReport(
@@ -238,16 +238,15 @@ def evaluate_compatibility(
                 reasons=[f"Requires an NVIDIA CUDA GPU ({req.min_vram_gb:.0f} GB+ VRAM)."],
                 warnings=warnings,
             )
-        if req.min_vram_gb <= 0.1:
+        if req.min_vram_gb <= 0.1 or req.cpu_fast:
             level: CompatLevel = "runs_great"
             label = "Runs Great (CPU)"
             icon = "●"
-            reasons.append("Optimized for fast CPU execution (no GPU required).")
-        elif req.cpu_fast:
-            level = "runs_great"
-            label = "Runs Great (CPU)"
-            icon = "●"
-            reasons.append("Runs smoothly on CPU using quantized / ONNX kernels.")
+            reasons.append(
+                "Optimized for fast CPU execution (no GPU required)."
+                if req.min_vram_gb <= 0.1
+                else "Runs smoothly on CPU using quantized / ONNX kernels."
+            )
         else:
             level = "cpu_slow"
             label = "CPU Mode (Slow)"
@@ -271,21 +270,22 @@ def evaluate_compatibility(
             reasons.append(
                 f"{plan.gpu_name} ({vram:.0f} GB VRAM) fits minimum ({req.min_vram_gb:.0f} GB); auto-enabling low-VRAM optimizations."
             )
+        elif req.cpu_supported:
+            level = "cpu_slow"
+            label = "Low VRAM -> Offload"
+            icon = "◐"
+            # Use low-VRAM or CPU offload flags safely when below minimum VRAM
+            tier_args = _resolve_tier_args(recipe, "cpu", "cpu")
+            warnings.append(
+                f"GPU has {vram:.1f} GB VRAM (min {req.min_vram_gb:.0f} GB); auto-switching to CPU/offload flags."
+            )
         else:
-            if req.cpu_supported:
-                level = "cpu_slow"
-                label = "Low VRAM -> Offload"
-                icon = "◐"
-                warnings.append(
-                    f"GPU has {vram:.1f} GB VRAM (min {req.min_vram_gb:.0f} GB); will use aggressive CPU offload."
-                )
-            else:
-                level = "unsupported"
-                label = f"Needs {req.min_vram_gb:.0f}GB VRAM"
-                icon = "✖"
-                reasons.append(
-                    f"GPU has {vram:.1f} GB VRAM; minimum required is {req.min_vram_gb:.0f} GB."
-                )
+            level = "unsupported"
+            label = f"Needs {req.min_vram_gb:.0f}GB VRAM"
+            icon = "✖"
+            reasons.append(
+                f"GPU has {vram:.1f} GB VRAM; minimum required is {req.min_vram_gb:.0f} GB."
+            )
 
     return CompatibilityReport(
         space_id=recipe.id,

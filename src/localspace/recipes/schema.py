@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from localspace.paths import validate_space_id
 
 CategoryType = Literal["llm", "image", "video", "speech", "audio", "3d", "vision"]
 
@@ -130,3 +132,8 @@ class Recipe(BaseModel):
     launch: LaunchSpec = Field(default_factory=LaunchSpec)
     source_path: str | None = None
     is_custom: bool = False
+
+    @field_validator("id")
+    @classmethod
+    def _validate_id(cls, value: str) -> str:
+        return validate_space_id(value)

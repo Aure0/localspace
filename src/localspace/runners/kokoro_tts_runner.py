@@ -13,13 +13,21 @@ BASE_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-
 
 
 def _download_if_missing(url: str, dest: Path) -> Path:
+    import shutil
+
     if dest.exists() and dest.stat().st_size > 0:
         return dest
     dest.parent.mkdir(parents=True, exist_ok=True)
     print(f"Downloading {dest.name} from GitHub releases...", flush=True)
-    tmp = dest.with_suffix(dest.suffix + ".part")
-    urllib.request.urlretrieve(url, tmp)
-    tmp.replace(dest)
+    tmp = dest.with_name(dest.name + ".part")
+    req = urllib.request.Request(url, headers={"User-Agent": "LocalSpace/0.1"})
+    try:
+        with urllib.request.urlopen(req, timeout=180) as resp, tmp.open("wb") as out_fh:
+            shutil.copyfileobj(resp, out_fh, length=1024 * 256)
+        os.replace(tmp, dest)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
     print(f"Saved {dest.name} ({dest.stat().st_size / 1e6:.1f} MB)", flush=True)
     return dest
 

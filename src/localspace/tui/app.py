@@ -14,7 +14,6 @@ from textual.widgets import (
     Footer,
     Input,
     ListView,
-    Static,
     TabbedContent,
     TabPane,
 )
@@ -25,11 +24,12 @@ from localspace.engine.models import (
     download_model,
     get_expected_model_path,
     is_model_downloaded,
+    select_model_for_space,
 )
 from localspace.engine.process import ProcessSupervisor
 from localspace.recipes.loader import load_all_recipes
-from localspace.recipes.schema import ModelSpec, Recipe
-from localspace.state import load_config, load_space_state, save_config
+from localspace.recipes.schema import Recipe
+from localspace.state import SpaceInstallState, load_config, load_space_state, save_config
 from localspace.system.compat import (
     CompatibilityReport,
     ComputePlan,
@@ -37,7 +37,7 @@ from localspace.system.compat import (
     resolve_compute_plan,
 )
 from localspace.system.probe import SystemProfile, probe_system
-from localspace.system.telemetry import TelemetryHistory, sample_telemetry
+from localspace.system.telemetry import TelemetryHistory, reset_telemetry_cache, sample_telemetry
 from localspace.system.toolchain import ensure_ffmpeg, ensure_uv
 from localspace.tui.screens import ChatModal, HelpModal, InstallModal, RunnerModal
 from localspace.tui.themes import THEME_LABELS, THEME_ORDER, THEMES
@@ -50,7 +50,7 @@ from localspace.tui.widgets import (
     TopBar,
 )
 
-CATEGORY_FILTERS: list[tuple[str, str]] = [
+CATEGORY_FILTERS: tuple[tuple[str, str], ...] = (
     ("all", "All"),
     ("llm", "LLM"),
     ("image", "Image"),
@@ -59,7 +59,7 @@ CATEGORY_FILTERS: list[tuple[str, str]] = [
     ("audio", "Audio"),
     ("vision", "Vision"),
     ("3d", "3D"),
-]
+)
 
 
 class LocalSpaceApp(App[None]):
@@ -96,8 +96,11 @@ class LocalSpaceApp(App[None]):
         self._profile: SystemProfile = profile or probe_system()
         self._plan: ComputePlan = resolve_compute_plan(self._profile, force_cpu=self._force_cpu)
         self._recipes: dict[str, Recipe] = load_all_recipes()
+        self._states: dict[str, SpaceInstallState] = {}
         self._compats: dict[str, CompatibilityReport] = {}
-        self._recompute_compat()
+        self._search_index: dict[str, str] = {}
+        self._rebuild_caches()
+
         self._supervisor = ProcessSupervisor()
         self._telemetry = TelemetryHistory()
 
@@ -106,9 +109,15 @@ class LocalSpaceApp(App[None]):
         self._installed_only: bool = False
         self._selected_space_id: str | None = next(iter(self._recipes.keys()), None)
 
-    def _recompute_compat(self) -> None:
+    def _rebuild_caches(self) -> None:
+        """Refresh in-memory state, compatibility, and lowercase search index (zero I/O per keystroke)."""
+        self._states = {sid: load_space_state(sid) for sid in self._recipes}
         self._compats = {
             sid: evaluate_compatibility(rec, self._profile, self._plan)
+            for sid, rec in self._recipes.items()
+        }
+        self._search_index = {
+            sid: " ".join((rec.id, rec.name, rec.tagline, rec.description, *rec.tags)).lower()
             for sid, rec in self._recipes.items()
         }
 
@@ -154,7 +163,7 @@ class LocalSpaceApp(App[None]):
             return
         running_view = self.query_one(RunningView)
         running_view.append_log(space_id, line)
-        if "[LocalSpace]" in line:
+        if line.startswith("[LocalSpace]"):
             running_view.refresh_processes()
             self._populate_space_list(preserve_selection=True)
 
@@ -177,17 +186,15 @@ class LocalSpaceApp(App[None]):
     def _filtered_recipes(self) -> list[Recipe]:
         q = self._search_query.lower().strip()
         out: list[Recipe] = []
-        for rec in self._recipes.values():
+        for sid, rec in self._recipes.items():
             if self._active_category != "all" and rec.category != self._active_category:
                 continue
             if self._installed_only:
-                st = load_space_state(rec.id)
-                if st.status != "installed":
+                st = self._states.get(sid)
+                if not st or st.status != "installed":
                     continue
-            if q:
-                hay = " ".join([rec.id, rec.name, rec.tagline, rec.description, *rec.tags]).lower()
-                if q not in hay:
-                    continue
+            if q and q not in self._search_index.get(sid, ""):
+                continue
             out.append(rec)
         return out
 
@@ -199,7 +206,7 @@ class LocalSpaceApp(App[None]):
         items = self._filtered_recipes()
         selected_idx = 0
         for idx, rec in enumerate(items):
-            st = load_space_state(rec.id)
+            st = self._states.get(rec.id) or load_space_state(rec.id)
             compat = self._compats[rec.id]
             lv.append(
                 SpaceListItem(
@@ -218,15 +225,15 @@ class LocalSpaceApp(App[None]):
             self._show_selected_detail()
         else:
             self._selected_space_id = None
-            detail = self.query_one(SpaceDetailPanel)
-            detail.remove_children()
-            detail.mount(Static("No Spaces match your current filter. Clear search or switch category."))
+            self.query_one(SpaceDetailPanel).show_empty(
+                "No Spaces match your current filter. Clear search or switch category."
+            )
 
     def _show_selected_detail(self) -> None:
         if not self._selected_space_id or self._selected_space_id not in self._recipes:
             return
         rec = self._recipes[self._selected_space_id]
-        st = load_space_state(rec.id)
+        st = self._states.get(rec.id) or load_space_state(rec.id)
         compat = self._compats[rec.id]
         self.query_one(SpaceDetailPanel).show_space(
             recipe=rec,
@@ -241,7 +248,7 @@ class LocalSpaceApp(App[None]):
         if not self.is_mounted:
             return
         self._recipes = load_all_recipes()
-        self._recompute_compat()
+        self._rebuild_caches()
         self._populate_space_list(preserve_selection=True)
         self.query_one(RunningView).refresh_processes()
         self.query_one(HardwareView).refresh_hardware(self._profile, self._plan)
@@ -284,14 +291,12 @@ class LocalSpaceApp(App[None]):
     def action_cursor_down(self) -> None:
         if isinstance(self.focused, Input):
             return
-        lv = self.query_one("#space-list", ListView)
-        lv.action_cursor_down()
+        self.query_one("#space-list", ListView).action_cursor_down()
 
     def action_cursor_up(self) -> None:
         if isinstance(self.focused, Input):
             return
-        lv = self.query_one("#space-list", ListView)
-        lv.action_cursor_up()
+        self.query_one("#space-list", ListView).action_cursor_up()
 
     async def action_quit_app(self) -> None:
         await self._supervisor.stop_all()
@@ -316,15 +321,18 @@ class LocalSpaceApp(App[None]):
                 btn.set_class(btn.id == bid, "-active")
             self._populate_space_list(preserve_selection=True)
 
-    def on_list_view_highlighted(self, event: ListView.Highlighted) -> None:
-        if event.list_view.id == "space-list" and isinstance(event.item, SpaceListItem):
-            self._selected_space_id = event.item.recipe.id
+    def _select_item_if_changed(self, item: object) -> None:
+        if isinstance(item, SpaceListItem) and item.recipe.id != self._selected_space_id:
+            self._selected_space_id = item.recipe.id
             self._show_selected_detail()
 
+    def on_list_view_highlighted(self, event: ListView.Highlighted) -> None:
+        if event.list_view.id == "space-list":
+            self._select_item_if_changed(event.item)
+
     def on_list_view_selected(self, event: ListView.Selected) -> None:
-        if event.list_view.id == "space-list" and isinstance(event.item, SpaceListItem):
-            self._selected_space_id = event.item.recipe.id
-            self._show_selected_detail()
+        if event.list_view.id == "space-list":
+            self._select_item_if_changed(event.item)
 
     # ── Space Lifecycle Handlers ──────────────────────────────────────────────
 
@@ -340,7 +348,13 @@ class LocalSpaceApp(App[None]):
                 self._launch_space(rec.id, rec.launch.default_mode)
 
         self.push_screen(
-            InstallModal(rec, self._profile, plan, force_cpu=msg.force_cpu, reinstall=msg.reinstall),
+            InstallModal(
+                rec,
+                self._profile,
+                plan,
+                force_cpu=msg.force_cpu,
+                reinstall=msg.reinstall,
+            ),
             callback=after_install,
         )
 
@@ -362,11 +376,16 @@ class LocalSpaceApp(App[None]):
 
         if mode.kind == "native_chat":
             self.push_screen(
-                ChatModal(rec, compat, self._supervisor, host=self._config.default_host)
+                ChatModal(
+                    rec,
+                    compat,
+                    self._supervisor,
+                    host=self._config.default_host,
+                    hf_token=self._config.huggingface_token,
+                )
             )
             return
 
-        # Managed WebUI launch
         asyncio.create_task(self._start_webui_space(rec, mode_key, compat))
 
     async def _start_webui_space(
@@ -375,28 +394,25 @@ class LocalSpaceApp(App[None]):
         mode = rec.launch.modes[mode_key]
         model_path: Path | None = None
         if any("{model_path}" in tok for tok in mode.command) and rec.models:
-            chosen: ModelSpec | None = None
-            for m in rec.models:
-                if is_model_downloaded(rec.id, m):
-                    chosen = m
-                    break
-            if chosen is None:
-                for m in rec.models:
-                    if m.id == compat.recommended_model_id:
-                        chosen = m
-                        break
-            chosen = chosen or rec.models[0]
-            model_path = get_expected_model_path(rec.id, chosen)
-            if not is_model_downloaded(rec.id, chosen):
-                self.notify(
-                    f"Downloading recommended model {chosen.name} ({chosen.size_gb:.1f} GB)...",
-                    title=rec.name,
-                )
-                try:
-                    model_path = await asyncio.to_thread(download_model, rec, chosen)
-                except Exception as exc:
-                    self.notify(f"Model download failed: {exc}", severity="error")
-                    return
+            chosen = select_model_for_space(rec, compat)
+            if chosen is not None:
+                model_path = get_expected_model_path(rec.id, chosen)
+                if not is_model_downloaded(rec.id, chosen):
+                    self.notify(
+                        f"Downloading recommended model {chosen.name} ({chosen.size_gb:.1f} GB)...",
+                        title=rec.name,
+                    )
+                    try:
+                        model_path = await asyncio.to_thread(
+                            download_model,
+                            rec,
+                            chosen,
+                            None,
+                            self._config.huggingface_token,
+                        )
+                    except Exception as exc:
+                        self.notify(f"Model download failed: {exc}", severity="error")
+                        return
 
         try:
             mp = await self._supervisor.start(
@@ -452,6 +468,7 @@ class LocalSpaceApp(App[None]):
 
     @work(thread=True)
     def on_hardware_view_rescan_requested(self, _msg: HardwareView.RescanRequested) -> None:
+        reset_telemetry_cache()
         self._profile = probe_system()
         self._plan = resolve_compute_plan(self._profile, force_cpu=self._force_cpu)
         self.call_from_thread(self._after_hardware_refresh, "Hardware re-scan complete.")
@@ -464,6 +481,7 @@ class LocalSpaceApp(App[None]):
             )
             ensure_uv()
             ensure_ffmpeg()
+            reset_telemetry_cache()
             self._profile = probe_system()
             self._plan = resolve_compute_plan(self._profile, force_cpu=self._force_cpu)
             self.call_from_thread(
@@ -505,7 +523,7 @@ class LocalSpaceApp(App[None]):
 
     def on_models_view_delete_requested(self, msg: ModelsView.DeleteRequested) -> None:
         rec = self._recipes[msg.space_id]
-        model = next((m for m in rec.models if m.id == msg.model_id), None)
+        model = next((m for m in rec.models if m.id == model_id), None) if (model_id := msg.model_id) else None
         if model and delete_model(rec, model):
             self.notify(f"Deleted {model.name}", title="Model Vault")
             self.refresh_all_views()

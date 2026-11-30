@@ -107,7 +107,5 @@ class ModelsView(Vertical):
             self.post_message(self.DownloadRequested(pair[0], pair[1]))
         elif bid == "btn-vault-delete" and pair:
             self.post_message(self.DeleteRequested(pair[0], pair[1]))
-        elif bid == "btn-vault-refresh":
-            # Parent app refreshes via handler or action
-            if hasattr(self.app, "refresh_all_views"):
-                self.app.refresh_all_views()  # type: ignore[attr-defined]
+        elif bid == "btn-vault-refresh" and hasattr(self.app, "refresh_all_views"):
+            self.app.refresh_all_views()  # type: ignore[attr-defined]

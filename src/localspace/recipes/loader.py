@@ -1,14 +1,20 @@
-"""Recipe discovery, YAML loading, validation, URL import, and scaffolding."""
+"""Recipe discovery, cached built-in YAML loading, validation, URL import, and scaffolding."""
 
 from __future__ import annotations
 
+from functools import lru_cache
 from importlib import resources
 from pathlib import Path
 
-import httpx
 import yaml
 
-from localspace.paths import ensure_base_dirs, get_user_recipes_dir
+from localspace.http import get_text_with_retry
+from localspace.paths import (
+    atomic_write_text,
+    ensure_base_dirs,
+    get_user_recipes_dir,
+    validate_space_id,
+)
 from localspace.recipes.schema import Recipe
 
 CATEGORY_META: dict[str, tuple[str, str]] = {
@@ -37,16 +43,15 @@ def load_recipe_file(path: Path, is_custom: bool = False) -> Recipe:
     return load_recipe_from_text(text, source_path=str(path), is_custom=is_custom)
 
 
-def load_all_recipes() -> dict[str, Recipe]:
-    """Load all built-in recipes plus user overrides/additions from ~/.localspace/recipes/."""
-    recipes: dict[str, Recipe] = {}
-
-    # 1. Built-in curated starter recipes
+@lru_cache(maxsize=1)
+def _load_builtin_recipes_cached() -> tuple[tuple[str, Recipe], ...]:
+    """Parse built-in recipes once per process; immutable files never change at runtime."""
+    loaded: list[tuple[str, Recipe]] = []
     builtin_dir = Path(__file__).parent / "builtin"
     if builtin_dir.exists():
         for fp in sorted(builtin_dir.glob("*.yaml")):
             rec = load_recipe_file(fp, is_custom=False)
-            recipes[rec.id] = rec
+            loaded.append((rec.id, rec))
     else:
         pkg = resources.files("localspace.recipes.builtin")
         for item in sorted(pkg.iterdir(), key=lambda p: p.name):
@@ -56,9 +61,14 @@ def load_all_recipes() -> dict[str, Recipe]:
                     source_path=str(item),
                     is_custom=False,
                 )
-                recipes[rec.id] = rec
+                loaded.append((rec.id, rec))
+    return tuple(loaded)
 
-    # 2. User / community custom recipes (can add new spaces or override built-ins)
+
+def load_all_recipes() -> dict[str, Recipe]:
+    """Load cached built-in recipes overlaid with fresh user recipes from ~/.localspace/recipes/."""
+    recipes: dict[str, Recipe] = dict(_load_builtin_recipes_cached())
+
     user_dir = get_user_recipes_dir()
     if user_dir.exists():
         for pattern in ("*.yaml", "*.yml"):
@@ -67,7 +77,7 @@ def load_all_recipes() -> dict[str, Recipe]:
                     rec = load_recipe_file(fp, is_custom=True)
                     recipes[rec.id] = rec
                 except Exception:
-                    # Skip invalid user recipe without crashing catalog
+                    # Skip malformed custom recipe without breaking the catalog
                     continue
 
     return recipes
@@ -85,9 +95,7 @@ def import_recipe(source: str) -> tuple[Recipe, Path]:
     """Import and validate a recipe YAML from a local path or HTTP(S) URL."""
     ensure_base_dirs()
     if source.startswith(("http://", "https://")):
-        resp = httpx.get(source, follow_redirects=True, timeout=30.0)
-        resp.raise_for_status()
-        text = resp.text
+        text = get_text_with_retry(source, timeout=30.0, max_bytes=2 * 1024 * 1024)
     else:
         src_path = Path(source).expanduser().resolve()
         if not src_path.exists():
@@ -96,27 +104,28 @@ def import_recipe(source: str) -> tuple[Recipe, Path]:
 
     recipe = load_recipe_from_text(text, is_custom=True)
     dest = get_user_recipes_dir() / f"{recipe.id}.yaml"
-    dest.write_text(text, encoding="utf-8")
+    atomic_write_text(dest, text)
     recipe.source_path = str(dest)
     return recipe, dest
 
 
 def scaffold_recipe(space_id: str, dest_dir: Path | None = None) -> Path:
     """Create a starter YAML recipe template ready for customization."""
+    safe_id = validate_space_id(space_id)
     ensure_base_dirs()
     target_dir = dest_dir or get_user_recipes_dir()
     target_dir.mkdir(parents=True, exist_ok=True)
-    out_file = target_dir / f"{space_id}.yaml"
-    template = f"""id: {space_id}
-name: "{space_id.replace('-', ' ').title()}"
+    out_file = target_dir / f"{safe_id}.yaml"
+    template = f"""id: {safe_id}
+name: "{safe_id.replace('-', ' ').title()}"
 tagline: "Custom local AI Space"
 description: |
   Describe what this open-source AI/ML project does and why it is great to run locally.
 category: image
 icon: "✦"
 tags: ["custom", "local-ai"]
-homepage: "https://github.com/owner/{space_id}"
-repo_url: "https://github.com/owner/{space_id}"
+homepage: "https://github.com/owner/{safe_id}"
+repo_url: "https://github.com/owner/{safe_id}"
 license: "MIT"
 
 requirements:
@@ -132,7 +141,7 @@ requirements:
 install:
   strategy: python_git
   python_version: "3.11"
-  git_repo: "https://github.com/owner/{space_id}.git"
+  git_repo: "https://github.com/owner/{safe_id}.git"
   torch_required: true
   torch_packages: ["torch", "torchvision"]
   requirements_files: ["requirements.txt"]
@@ -158,5 +167,5 @@ launch:
       default_port: 7860
       ready_pattern: 'Running on local URL|127\\.0\\.0\\.1'
 """
-    out_file.write_text(template, encoding="utf-8")
+    atomic_write_text(out_file, template)
     return out_file

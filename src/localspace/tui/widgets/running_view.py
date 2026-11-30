@@ -110,11 +110,12 @@ class RunningView(Horizontal):
             return
         if space_id == self._selected_id:
             self.query_one("#running-log", RichLog).write(line)
-            mp = self._supervisor.processes.get(space_id)
-            if mp and mp.url:
-                self.query_one("#running-url", Static).update(
-                    f"{mp.space_name} [{mp.status.upper()}]  →  {mp.url}"
-                )
+            if line.startswith("[LocalSpace]"):
+                mp = self._supervisor.processes.get(space_id)
+                if mp and mp.url:
+                    self.query_one("#running-url", Static).update(
+                        f"{mp.space_name} [{mp.status.upper()}]  →  {mp.url}"
+                    )
 
     def on_list_view_selected(self, event: ListView.Selected) -> None:
         if isinstance(event.item, _ProcessRow):
@@ -128,7 +129,7 @@ class RunningView(Horizontal):
             if mp and mp.url:
                 try:
                     webbrowser.open(mp.url)
-                except Exception:
+                except OSError:
                     pass
                 self.app.notify(f"Local URL: {mp.url}", title=mp.space_name)
         elif bid == "btn-stop-proc" and self._selected_id:

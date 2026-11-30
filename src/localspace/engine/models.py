@@ -1,51 +1,105 @@
-"""Resumable model downloader and Local Model Vault manager."""
+"""Resumable model downloader, smart model selector, and fast Local Model Vault manager."""
 
 from __future__ import annotations
 
+import os
 import shutil
 from collections.abc import Callable
 from pathlib import Path
 
-import httpx
 from huggingface_hub import hf_hub_download, snapshot_download
 
-from localspace.paths import ensure_base_dirs, get_models_dir, get_space_repo_dir
+from localspace.http import download_resumable
+from localspace.paths import (
+    ensure_base_dirs,
+    get_models_dir,
+    get_space_repo_dir,
+    safe_subpath,
+)
 from localspace.recipes.schema import ModelSpec, Recipe
 from localspace.state import InstalledModelRecord, load_space_state, save_space_state
+from localspace.system.compat import CompatibilityReport
 
 ModelProgressCallback = Callable[[int, int, str], None]
 
 
 def resolve_model_dest_dir(space_id: str, model: ModelSpec) -> Path:
-    """Resolve where a model should live on disk (shared vault or space repo subdir)."""
+    """Resolve where a model should live on disk safely without path-traversal escapes."""
     if model.dest_subdir and model.dest_subdir.startswith("repo:"):
-        rel = model.dest_subdir.split(":", 1)[1].lstrip("/\\")
-        return get_space_repo_dir(space_id) / rel
+        rel = model.dest_subdir.split(":", 1)[1]
+        return safe_subpath(get_space_repo_dir(space_id), rel)
     if model.dest_subdir:
-        return get_models_dir() / model.dest_subdir
-    return get_models_dir() / space_id
+        return safe_subpath(get_models_dir(), model.dest_subdir)
+    return safe_subpath(get_models_dir(), space_id)
 
 
 def get_expected_model_path(space_id: str, model: ModelSpec) -> Path:
     dest_dir = resolve_model_dest_dir(space_id, model)
     if model.filename:
-        return dest_dir / model.filename
+        return safe_subpath(dest_dir, model.filename)
     return dest_dir
+
+
+def _has_nonempty_file(directory: Path) -> bool:
+    try:
+        with os.scandir(directory) as it:
+            for entry in it:
+                if entry.name.startswith("."):
+                    continue
+                if entry.is_file(follow_symlinks=False):
+                    if entry.stat(follow_symlinks=False).st_size > 0:
+                        return True
+                elif entry.is_dir(follow_symlinks=False) and _has_nonempty_file(Path(entry.path)):
+                    return True
+    except OSError:
+        return False
+    return False
 
 
 def is_model_downloaded(space_id: str, model: ModelSpec) -> bool:
     p = get_expected_model_path(space_id, model)
     if model.filename:
         return p.is_file() and p.stat().st_size > 0
-    return p.is_dir() and any(p.iterdir())
+    return p.is_dir() and _has_nonempty_file(p)
+
+
+def select_model_for_space(recipe: Recipe, compat: CompatibilityReport) -> ModelSpec | None:
+    """Choose the best model for launching a Space (downloaded > hardware-recommended > first)."""
+    if not recipe.models:
+        return None
+    for m in recipe.models:
+        if is_model_downloaded(recipe.id, m):
+            return m
+    if compat.recommended_model_id:
+        for m in recipe.models:
+            if m.id == compat.recommended_model_id:
+                return m
+    return recipe.models[0]
 
 
 def _dir_or_file_size(path: Path) -> int:
+    """Fast recursive size calculation using os.scandir()."""
+    if not path.exists():
+        return 0
     if path.is_file():
         return path.stat().st_size
-    if path.is_dir():
-        return sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
-    return 0
+    total = 0
+    stack = [path]
+    while stack:
+        cur = stack.pop()
+        try:
+            with os.scandir(cur) as it:
+                for entry in it:
+                    try:
+                        if entry.is_file(follow_symlinks=False):
+                            total += entry.stat(follow_symlinks=False).st_size
+                        elif entry.is_dir(follow_symlinks=False):
+                            stack.append(Path(entry.path))
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+    return total
 
 
 def download_model(
@@ -58,34 +112,22 @@ def download_model(
     ensure_base_dirs()
     dest_dir = resolve_model_dest_dir(recipe.id, model)
     dest_dir.mkdir(parents=True, exist_ok=True)
+    token = hf_token or os.environ.get("HF_TOKEN")
 
     if model.source == "url":
         if not model.url or not model.filename:
             raise ValueError(f"URL model '{model.id}' requires both url and filename.")
-        target = dest_dir / model.filename
-        part = target.with_suffix(target.suffix + ".part")
-        existing = part.stat().st_size if part.exists() else 0
-        headers = {"Range": f"bytes={existing}-"} if existing > 0 else {}
-
-        with httpx.stream("GET", model.url, headers=headers, follow_redirects=True, timeout=300.0) as resp:
-            if resp.status_code == 416:
-                # Already fully downloaded
-                part.replace(target)
-            else:
-                resp.raise_for_status()
-                resuming = resp.status_code == 206
-                content_len = int(resp.headers.get("content-length", "0"))
-                total = (existing + content_len) if resuming else content_len
-                done = existing if resuming else 0
-                mode = "ab" if resuming else "wb"
-                with part.open(mode) as fh:
-                    for chunk in resp.iter_bytes(chunk_size=1024 * 256):
-                        fh.write(chunk)
-                        done += len(chunk)
-                        if progress_cb:
-                            progress_cb(done, total, f"Downloading {model.filename}")
-                part.replace(target)
-        final_path = target
+        target = safe_subpath(dest_dir, model.filename)
+        final_path = download_resumable(
+            model.url,
+            target,
+            progress_cb=(
+                (lambda done, total: progress_cb(done, total, f"Downloading {model.filename}"))
+                if progress_cb
+                else None
+            ),
+            timeout=300.0,
+        )
     else:
         if not model.repo_id:
             raise ValueError(f"HuggingFace model '{model.id}' is missing repo_id.")
@@ -96,7 +138,7 @@ def download_model(
                 repo_id=model.repo_id,
                 filename=model.filename,
                 local_dir=str(dest_dir),
-                token=hf_token,
+                token=token,
             )
             final_path = Path(downloaded)
         else:
@@ -104,14 +146,13 @@ def download_model(
                 repo_id=model.repo_id,
                 allow_patterns=model.allow_patterns or None,
                 local_dir=str(dest_dir),
-                token=hf_token,
+                token=token,
             )
             final_path = Path(downloaded)
         if progress_cb:
             sz = _dir_or_file_size(final_path)
             progress_cb(sz, sz, f"Downloaded {model.name}")
 
-    # Record in SpaceInstallState
     state = load_space_state(recipe.id)
     state.installed_models[model.id] = InstalledModelRecord(
         model_id=model.id,
