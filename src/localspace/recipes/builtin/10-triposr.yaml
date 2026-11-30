@@ -1,0 +1,101 @@
+id: triposr
+name: "TripoSR 3D"
+tagline: "Generate a textured 3D mesh (.glb / .obj) from a single photo in seconds"
+description: |
+  Stability AI & Tripo's fast feedforward 3D reconstruction model. Feed it a single object
+  image and export a ready-to-use 3D mesh for Blender, Unity, or Unreal. LocalSpace
+  automatically patches away upstream's fragile C++/CUDA torchmcubes build with a pure
+  wheel PyMCubes drop-in shim so installation succeeds with zero compiler errors.
+category: 3d
+icon: "🧊"
+tags: ["3d", "mesh", "glb", "obj", "image-to-3d", "gradio"]
+homepage: "https://github.com/VAST-AI-Research/TripoSR"
+repo_url: "https://github.com/VAST-AI-Research/TripoSR"
+license: "MIT"
+
+requirements:
+  min_vram_gb: 6
+  recommended_vram_gb: 8
+  min_ram_gb: 8
+  disk_gb: 4
+  cpu_supported: true
+  cpu_fast: false
+  platforms: ["linux", "windows"]
+  system_tools: ["uv", "git"]
+
+install:
+  strategy: python_git
+  python_version: "3.11"
+  git_repo: "https://github.com/VAST-AI-Research/TripoSR.git"
+  torch_required: true
+  torch_packages: ["torch", "torchvision"]
+  onnxruntime_required: true
+  requirements_files: ["requirements.txt"]
+  skip_packages: ["torch", "torchvision", "torchaudio", "torchmcubes", "onnxruntime", "onnxruntime-gpu"]
+  extra_packages: ["PyMCubes>=0.1.6", "setuptools>=69.0.0"]
+  patches:
+    - description: "Install zero-compile torchmcubes compatibility shim backed by prebuilt PyMCubes wheel"
+      kind: write_file
+      target: "torchmcubes.py"
+      content: |
+        """LocalSpace zero-compile drop-in shim for torchmcubes using PyMCubes."""
+        import mcubes
+        import numpy as np
+        import torch
+
+
+        def marching_cubes(volume, threshold):
+            device = volume.device if isinstance(volume, torch.Tensor) else torch.device("cpu")
+            vol_np = volume.detach().cpu().numpy() if isinstance(volume, torch.Tensor) else np.asarray(volume)
+            verts, faces = mcubes.marching_cubes(vol_np, float(threshold))
+            verts_t = torch.from_numpy(np.ascontiguousarray(verts, dtype=np.float32)).to(device)
+            faces_t = torch.from_numpy(np.ascontiguousarray(faces, dtype=np.int64)).to(device)
+            return verts_t, faces_t
+  verify_command: ["{python}", "-c", "import sys; sys.path.insert(0, r'{repo}'); import torch, torchmcubes, trimesh; print('TripoSR ready · CUDA:', torch.cuda.is_available())"]
+
+models: []
+
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda:0"]
+    medium: ["--device", "cuda:0"]
+    high: ["--device", "cuda:0"]
+    ultra: ["--device", "cuda:0"]
+  modes:
+    webui:
+      kind: webui
+      label: "Launch 3D Studio WebUI"
+      description: "Launch TripoSR's interactive Gradio 3D viewer and mesh generator."
+      command: ["{python}", "gradio_app.py", "--port", "{port}"]
+      working_dir: repo
+      default_port: 7864
+      ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
+      health_path: "/"
+    terminal:
+      kind: native_runner
+      label: "Terminal 3D Mesh Builder"
+      description: "Convert a single image into a 3D .obj/.glb mesh straight from the terminal."
+      command: ["{python}", "run.py", "--output-dir", "{output_dir}", "{tier_args}"]
+      working_dir: repo
+      output_type: mesh
+      inputs:
+        - name: image
+          label: "Object Image Path"
+          type: file
+          required: true
+          placeholder: "/path/to/object.png"
+          flag: ""
+        - name: format
+          label: "Mesh Export Format"
+          type: select
+          default: "glb"
+          options: ["glb", "obj"]
+          flag: "--model-save-format"
+        - name: resolution
+          label: "Marching Cubes Resolution"
+          type: select
+          default: "256"
+          options: ["128", "256", "320"]
+          flag: "--mc-resolution"

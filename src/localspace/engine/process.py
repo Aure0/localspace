@@ -1,0 +1,342 @@
+"""Cross-platform process supervisor, port allocator, and launch command resolver."""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import re
+import signal
+import socket
+import subprocess
+import time
+from collections import deque
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Literal
+
+import httpx
+
+from localspace.paths import (
+    build_managed_env,
+    ensure_base_dirs,
+    get_logs_dir,
+    get_models_dir,
+    get_outputs_dir,
+    get_space_dir,
+    get_space_repo_dir,
+    get_space_runners_dir,
+    get_space_venv_dir,
+    get_venv_python,
+    is_linux,
+    is_windows,
+)
+from localspace.recipes.schema import LaunchModeSpec, Recipe
+from localspace.state import load_space_state
+from localspace.system.compat import CompatibilityReport
+
+LogListener = Callable[[str, str], None]
+
+
+def find_free_port(preferred: int = 7860, host: str = "127.0.0.1", max_tries: int = 40) -> int:
+    """Return ``preferred`` if free, otherwise the next available TCP port."""
+    for offset in range(max_tries):
+        port = preferred + offset
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                s.bind((host, port))
+                return port
+            except OSError:
+                continue
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind((host, 0))
+        return int(s.getsockname()[1])
+
+
+def resolve_launch_command(
+    recipe: Recipe,
+    mode: LaunchModeSpec,
+    compat: CompatibilityReport,
+    host: str = "127.0.0.1",
+    port: int | None = None,
+    model_path: Path | None = None,
+    input_values: dict[str, Any] | None = None,
+) -> tuple[list[str], Path, dict[str, str]]:
+    """Expand recipe launch template variables and dynamic input flags into an executable command."""
+    ensure_base_dirs()
+    state = load_space_state(recipe.id)
+    space_dir = get_space_dir(recipe.id)
+    repo_dir = get_space_repo_dir(recipe.id)
+    venv_dir = get_space_venv_dir(recipe.id)
+    output_dir = get_outputs_dir(recipe.id)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    python_exe = str(get_venv_python(venv_dir))
+    binary_exe = state.binary_path or ""
+    runner_path = ""
+    if recipe.install.bundled_runner:
+        runner_path = str(get_space_runners_dir(recipe.id) / recipe.install.bundled_runner)
+
+    repl = {
+        "{python}": python_exe,
+        "{binary}": binary_exe,
+        "{repo}": str(repo_dir),
+        "{runner}": runner_path,
+        "{host}": host,
+        "{port}": str(port or mode.default_port or 7860),
+        "{model_path}": str(model_path) if model_path else "",
+        "{models_dir}": str(get_models_dir()),
+        "{output_dir}": str(output_dir),
+    }
+
+    cmd: list[str] = []
+    for token in mode.command:
+        if token == "{tier_args}":
+            cmd.extend(compat.resolved_args)
+            continue
+        expanded = token
+        for k, v in repl.items():
+            expanded = expanded.replace(k, v)
+        if expanded != "":
+            cmd.append(expanded)
+
+    # Append structured native_runner input values
+    if input_values:
+        for field_spec in mode.inputs:
+            val = input_values.get(field_spec.name)
+            if val is None:
+                continue
+            if field_spec.type == "bool":
+                if bool(val) and field_spec.flag:
+                    cmd.append(field_spec.flag)
+            else:
+                sval = str(val).strip()
+                if not sval:
+                    continue
+                if field_spec.flag:
+                    cmd.extend([field_spec.flag, sval])
+                else:
+                    # Positional argument (e.g., TripoSR run.py <image>)
+                    cmd.append(sval)
+
+    if mode.working_dir == "repo" and repo_dir.exists():
+        cwd = repo_dir
+    elif mode.working_dir == "outputs":
+        cwd = output_dir
+    else:
+        cwd = space_dir
+    cwd.mkdir(parents=True, exist_ok=True)
+
+    extra_bins = [Path(binary_exe).parent] if binary_exe else []
+    env = build_managed_env(
+        extra=recipe.launch.env,
+        venv_dir=venv_dir if venv_dir.exists() else None,
+        extra_bin_dirs=extra_bins,
+    )
+    if is_linux() and binary_exe:
+        bparent = str(Path(binary_exe).parent)
+        prev_ld = env.get("LD_LIBRARY_PATH", "")
+        env["LD_LIBRARY_PATH"] = f"{bparent}:{prev_ld}" if prev_ld else bparent
+
+    return cmd, cwd, env
+
+
+@dataclass
+class ManagedProcess:
+    space_id: str
+    space_name: str
+    mode_key: str
+    command: list[str]
+    cwd: Path
+    host: str
+    port: int | None
+    url: str | None
+    started_at: float = field(default_factory=time.time)
+    status: Literal["starting", "running", "stopped", "error"] = "starting"
+    exit_code: int | None = None
+    log_path: Path | None = None
+    logs: deque[str] = field(default_factory=lambda: deque(maxlen=1500))
+    process: asyncio.subprocess.Process | None = None
+    _reader_task: asyncio.Task | None = None
+    _health_task: asyncio.Task | None = None
+
+    @property
+    def pid(self) -> int | None:
+        return self.process.pid if self.process else None
+
+    @property
+    def uptime_seconds(self) -> float:
+        return max(0.0, time.time() - self.started_at)
+
+
+class ProcessSupervisor:
+    """Supervises background AI server processes (WebUIs, llama-server) across Linux & Windows."""
+
+    def __init__(self) -> None:
+        self.processes: dict[str, ManagedProcess] = {}
+        self._listeners: list[LogListener] = []
+
+    def add_listener(self, cb: LogListener) -> None:
+        if cb not in self._listeners:
+            self._listeners.append(cb)
+
+    def remove_listener(self, cb: LogListener) -> None:
+        if cb in self._listeners:
+            self._listeners.remove(cb)
+
+    def _emit(self, space_id: str, line: str) -> None:
+        for cb in list(self._listeners):
+            try:
+                cb(space_id, line)
+            except Exception:
+                pass
+
+    def is_running(self, space_id: str) -> bool:
+        mp = self.processes.get(space_id)
+        return bool(mp and mp.status in ("starting", "running"))
+
+    def active_count(self) -> int:
+        return sum(1 for mp in self.processes.values() if mp.status in ("starting", "running"))
+
+    async def start(
+        self,
+        recipe: Recipe,
+        mode_key: str,
+        compat: CompatibilityReport,
+        host: str = "127.0.0.1",
+        preferred_port: int | None = None,
+        model_path: Path | None = None,
+    ) -> ManagedProcess:
+        if self.is_running(recipe.id):
+            return self.processes[recipe.id]
+
+        mode = recipe.launch.modes[mode_key]
+        port: int | None = None
+        url: str | None = None
+        if mode.default_port is not None or preferred_port is not None:
+            port = find_free_port(preferred_port or mode.default_port or 7860, host=host)
+            url = f"http://{host}:{port}"
+
+        cmd, cwd, env = resolve_launch_command(
+            recipe=recipe,
+            mode=mode,
+            compat=compat,
+            host=host,
+            port=port,
+            model_path=model_path,
+        )
+
+        ensure_base_dirs()
+        log_path = get_logs_dir() / f"run-{recipe.id}.log"
+
+        kwargs: dict[str, Any] = {}
+        if is_windows():
+            kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        else:
+            kwargs["start_new_session"] = True
+
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            cwd=str(cwd),
+            env=env,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+            **kwargs,
+        )
+
+        mp = ManagedProcess(
+            space_id=recipe.id,
+            space_name=recipe.name,
+            mode_key=mode_key,
+            command=cmd,
+            cwd=cwd,
+            host=host,
+            port=port,
+            url=url,
+            log_path=log_path,
+            process=proc,
+        )
+        mp.logs.append(f"[LocalSpace] Launching: {' '.join(cmd)}")
+        self.processes[recipe.id] = mp
+
+        ready_re = re.compile(mode.ready_pattern, re.IGNORECASE) if mode.ready_pattern else None
+        mp._reader_task = asyncio.create_task(self._read_stream(mp, ready_re))
+        if url:
+            mp._health_task = asyncio.create_task(self._probe_health(mp, mode.health_path))
+        return mp
+
+    async def _read_stream(self, mp: ManagedProcess, ready_re: re.Pattern | None) -> None:
+        assert mp.process and mp.process.stdout
+        log_fh = mp.log_path.open("w", encoding="utf-8") if mp.log_path else None
+        try:
+            while True:
+                raw = await mp.process.stdout.readline()
+                if not raw:
+                    break
+                line = raw.decode("utf-8", errors="replace").rstrip("\r\n")
+                mp.logs.append(line)
+                if log_fh:
+                    log_fh.write(line + "\n")
+                    log_fh.flush()
+                if mp.status == "starting" and ready_re and ready_re.search(line):
+                    mp.status = "running"
+                self._emit(mp.space_id, line)
+        finally:
+            if log_fh:
+                log_fh.close()
+            rc = await mp.process.wait()
+            mp.exit_code = rc
+            if mp.status != "stopped":
+                mp.status = "stopped" if rc == 0 else "error"
+            self._emit(mp.space_id, f"[LocalSpace] Process exited with code {rc}")
+
+    async def _probe_health(self, mp: ManagedProcess, health_path: str) -> None:
+        if not mp.url:
+            return
+        probe_url = mp.url.rstrip("/") + "/" + health_path.lstrip("/")
+        async with httpx.AsyncClient(timeout=2.0) as client:
+            for _ in range(180):
+                if mp.status in ("running", "stopped", "error"):
+                    return
+                try:
+                    resp = await client.get(probe_url)
+                    if resp.status_code < 500:
+                        mp.status = "running"
+                        self._emit(mp.space_id, f"[LocalSpace] Ready at {mp.url}")
+                        return
+                except Exception:
+                    pass
+                await asyncio.sleep(1.0)
+
+    async def stop(self, space_id: str) -> bool:
+        mp = self.processes.get(space_id)
+        if not mp or not mp.process:
+            return False
+        mp.status = "stopped"
+        if mp._health_task and not mp._health_task.done():
+            mp._health_task.cancel()
+        if mp.process.returncode is None:
+            try:
+                if is_windows():
+                    subprocess.run(
+                        ["taskkill", "/F", "/T", "/PID", str(mp.process.pid)],
+                        capture_output=True,
+                        check=False,
+                    )
+                else:
+                    os.killpg(os.getpgid(mp.process.pid), signal.SIGTERM)
+                    try:
+                        await asyncio.wait_for(mp.process.wait(), timeout=5.0)
+                    except asyncio.TimeoutError:
+                        os.killpg(os.getpgid(mp.process.pid), signal.SIGKILL)
+            except Exception:
+                try:
+                    mp.process.kill()
+                except Exception:
+                    pass
+        return True
+
+    async def stop_all(self) -> None:
+        for sid in list(self.processes.keys()):
+            await self.stop(sid)

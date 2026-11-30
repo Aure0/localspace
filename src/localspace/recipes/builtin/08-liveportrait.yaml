@@ -1,0 +1,88 @@
+id: liveportrait
+name: "LivePortrait"
+tagline: "Bring any portrait photo to life with expressive facial animation"
+description: |
+  Kling AI Research's efficient portrait animation model. Drive facial expressions, head
+  pose, blinks, and lip motion on any human photo using a reference driving video.
+  LocalSpace automatically provisions portable ffmpeg, matches onnxruntime GPU/CPU wheels,
+  and disables incompatible Triton compile flags on Windows.
+category: video
+icon: "🎬"
+tags: ["video", "portrait", "animation", "face", "gradio"]
+homepage: "https://liveportrait.github.io/"
+repo_url: "https://github.com/KlingAIResearch/LivePortrait"
+license: "MIT"
+
+requirements:
+  min_vram_gb: 4
+  recommended_vram_gb: 8
+  min_ram_gb: 8
+  disk_gb: 6
+  cpu_supported: true
+  cpu_fast: false
+  platforms: ["linux", "windows"]
+  system_tools: ["uv", "git", "ffmpeg"]
+
+install:
+  strategy: python_git
+  python_version: "3.10"
+  git_repo: "https://github.com/KlingAIResearch/LivePortrait.git"
+  torch_required: true
+  torch_packages: ["torch", "torchvision", "torchaudio"]
+  onnxruntime_required: true
+  requirements_files: ["requirements_base.txt"]
+  extra_packages: ["transformers==4.38.0", "huggingface-hub>=0.24.0"]
+  skip_packages: ["torch", "torchvision", "torchaudio", "onnxruntime", "onnxruntime-gpu"]
+  verify_command: ["{python}", "-c", "import torch, onnxruntime, cv2, gradio; print('LivePortrait deps OK · CUDA:', torch.cuda.is_available())"]
+
+models:
+  - id: liveportrait-weights
+    name: "LivePortrait Pretrained Checkpoints (~1.8 GB)"
+    source: huggingface
+    repo_id: "KlingTeam/LivePortrait"
+    allow_patterns: ["liveportrait/*", "insightface/*"]
+    dest_subdir: "repo:pretrained_weights"
+    size_gb: 1.8
+    min_vram_gb: 4
+    min_ram_gb: 8
+    default_for_tiers: ["cpu", "low", "medium", "high", "ultra"]
+    description: "Required official LivePortrait & InsightFace pretrained weights."
+
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--flag_force_cpu"]
+    low: []
+    medium: []
+    high: []
+    ultra: []
+  modes:
+    webui:
+      kind: webui
+      label: "Launch LivePortrait WebUI"
+      description: "Launch interactive Gradio studio for portrait retargeting & video animation."
+      command: ["{python}", "app.py", "--server_name", "{host}", "--server_port", "{port}", "{tier_args}"]
+      working_dir: repo
+      default_port: 8890
+      ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
+      health_path: "/"
+    terminal:
+      kind: native_runner
+      label: "Terminal Animator"
+      description: "Animate a source portrait image with a driving video directly from the terminal."
+      command: ["{python}", "inference.py", "--output_dir", "{output_dir}", "{tier_args}"]
+      working_dir: repo
+      output_type: files
+      inputs:
+        - name: source
+          label: "Source Portrait Image"
+          type: file
+          required: true
+          placeholder: "/path/to/portrait.jpg"
+          flag: "-s"
+        - name: driving
+          label: "Driving Video File"
+          type: file
+          required: true
+          placeholder: "/path/to/driving.mp4"
+          flag: "-d"

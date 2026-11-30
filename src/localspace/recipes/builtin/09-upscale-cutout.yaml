@@ -1,0 +1,104 @@
+id: upscale-cutout
+name: "Real-ESRGAN & BiRefNet"
+tagline: "4x AI image super-resolution & studio-grade background removal"
+description: |
+  A rock-solid dual-engine Vision Studio combining Real-ESRGAN (loaded cleanly via Spandrel
+  with zero legacy basicsr breakage!) and BiRefNet / ISNet background removal via rembg.
+  Includes instant TrueColor inline image previews right inside your terminal plus an
+  optional local Gradio UI.
+category: vision
+icon: "✨"
+tags: ["upscale", "realesrgan", "birefnet", "rembg", "background-removal", "vision"]
+homepage: "https://github.com/chaiNNer-org/spandrel"
+repo_url: "https://github.com/danielgatis/rembg"
+license: "MIT"
+
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 4
+  min_ram_gb: 4
+  disk_gb: 2
+  cpu_supported: true
+  cpu_fast: true
+  platforms: ["linux", "windows"]
+  system_tools: ["uv"]
+
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages: ["torch", "torchvision"]
+  onnxruntime_required: true
+  extra_packages: ["spandrel>=0.4.0", "rembg>=2.0.60", "pillow>=10.4.0", "numpy>=1.26.0", "gradio>=5.0.0", "huggingface-hub>=0.26.0"]
+  bundled_runner: "upscale_cutout_runner.py"
+  verify_command: ["{python}", "-c", "import torch, spandrel, rembg; print('Vision Studio ready · CUDA:', torch.cuda.is_available())"]
+
+models:
+  - id: realesrgan-x4
+    name: "Real-ESRGAN x4 Super-Resolution (67 MB)"
+    source: huggingface
+    repo_id: "ai-forever/Real-ESRGAN"
+    filename: "RealESRGAN_x4.pth"
+    dest_subdir: "upscalers"
+    size_gb: 0.07
+    min_vram_gb: 0
+    min_ram_gb: 4
+    default_for_tiers: ["cpu", "low", "medium", "high", "ultra"]
+    description: "Crisp 4x photo and illustration upscaling checkpoint."
+
+  - id: realesrgan-x2
+    name: "Real-ESRGAN x2 Fast Upscaler (67 MB)"
+    source: huggingface
+    repo_id: "ai-forever/Real-ESRGAN"
+    filename: "RealESRGAN_x2.pth"
+    dest_subdir: "upscalers"
+    size_gb: 0.07
+    min_vram_gb: 0
+    min_ram_gb: 4
+    default_for_tiers: []
+    description: "Fast 2x upscaling ideal for large photos."
+
+launch:
+  default_mode: terminal
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda", "--tile", "256"]
+    medium: ["--device", "cuda", "--tile", "512"]
+    high: ["--device", "cuda", "--tile", "512"]
+    ultra: ["--device", "cuda", "--tile", "0"]
+  modes:
+    terminal:
+      kind: native_runner
+      label: "Terminal Vision Studio"
+      description: "Upscale or remove backgrounds and preview the result right in your terminal."
+      command: ["{python}", "{runner}", "process", "--models-dir", "{models_dir}/upscalers", "--output-dir", "{output_dir}", "{tier_args}"]
+      working_dir: space
+      output_type: image
+      inputs:
+        - name: input_file
+          label: "Input Image Path"
+          type: file
+          required: true
+          placeholder: "/path/to/photo.png"
+          flag: "--input"
+        - name: task
+          label: "Operation"
+          type: select
+          default: "remove-bg"
+          options: ["remove-bg", "upscale-x4", "upscale-x2", "cutout-and-upscale"]
+          flag: "--task"
+        - name: cutout_model
+          label: "Background Removal Model"
+          type: select
+          default: "birefnet-general-lite"
+          options: ["birefnet-general-lite", "birefnet-general", "isnet-general-use", "u2net"]
+          flag: "--cutout-model"
+    webui:
+      kind: webui
+      label: "Launch Vision WebUI"
+      description: "Open a local Gradio studio with drag-and-drop comparison slider."
+      command: ["{python}", "{runner}", "webui", "--models-dir", "{models_dir}/upscalers", "--output-dir", "{output_dir}", "--host", "{host}", "--port", "{port}", "{tier_args}"]
+      working_dir: space
+      default_port: 7863
+      ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
+      health_path: "/"

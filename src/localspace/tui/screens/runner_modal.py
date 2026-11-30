@@ -1,0 +1,224 @@
+"""Dynamic Native Terminal Space Runner modal with TrueColor image & waveform previews."""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import signal
+import subprocess
+from pathlib import Path
+from typing import Any
+
+from rich.text import Text
+from textual.app import ComposeResult
+from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.screen import ModalScreen
+from textual.widgets import Button, Input, RichLog, Select, Static, Switch, TextArea
+
+from localspace.engine.media import render_image_halfblock, render_wav_waveform
+from localspace.engine.process import resolve_launch_command
+from localspace.paths import is_windows
+from localspace.recipes.schema import LaunchModeSpec, Recipe
+from localspace.system.compat import CompatibilityReport
+
+
+class RunnerModal(ModalScreen[None]):
+    """Auto-generated terminal form runner for CLI & hybrid AI Spaces."""
+
+    BINDINGS = [("escape", "close_modal", "Close")]
+
+    def __init__(
+        self,
+        recipe: Recipe,
+        mode_key: str,
+        mode: LaunchModeSpec,
+        compat: CompatibilityReport,
+    ) -> None:
+        super().__init__()
+        self._recipe = recipe
+        self._mode_key = mode_key
+        self._mode = mode
+        self._compat = compat
+        self._proc: asyncio.subprocess.Process | None = None
+        self._running = False
+
+    def compose(self) -> ComposeResult:
+        with Vertical(classes="modal-dialog"):
+            hdr = Text()
+            hdr.append(f"{self._recipe.icon}  {self._recipe.name} — {self._mode.label}", style="bold")
+            if self._mode.description:
+                hdr.append(f"\n{self._mode.description}", style="dim")
+            yield Static(hdr, classes="modal-header")
+
+            with Horizontal(id="runner-body"):
+                with VerticalScroll(id="runner-form-scroll"):
+                    yield Static("Parameters", classes="section-title")
+                    for inp in self._mode.inputs:
+                        req_mark = " *" if inp.required else ""
+                        yield Static(f"{inp.label}{req_mark}", classes="form-field-label")
+                        if inp.help:
+                            yield Static(inp.help, classes="form-field-help")
+                        wid = f"field-{inp.name}"
+                        if inp.type == "select":
+                            opts = [(opt, opt) for opt in inp.options]
+                            val = str(inp.default) if inp.default in inp.options else (inp.options[0] if inp.options else Select.BLANK)
+                            yield Select(opts, value=val, id=wid, allow_blank=False)
+                        elif inp.type == "bool":
+                            yield Switch(value=bool(inp.default), id=wid)
+                        elif inp.type == "textarea":
+                            ta = TextArea(str(inp.default or ""), id=wid)
+                            ta.styles.height = 5
+                            yield ta
+                        else:
+                            yield Input(
+                                value=str(inp.default or ""),
+                                placeholder=inp.placeholder,
+                                id=wid,
+                            )
+
+                with Vertical(id="runner-output-pane"):
+                    yield Static("Live Output & Preview", classes="section-title")
+                    yield Static("", id="runner-preview")
+                    yield RichLog(id="runner-log", highlight=True, markup=False, wrap=True)
+
+            with Horizontal(classes="modal-footer"):
+                yield Button("▶ Run Space", id="btn-runner-go", variant="success")
+                yield Button("■ Stop", id="btn-runner-stop", variant="error", disabled=True)
+                yield Button("Close", id="btn-runner-close", variant="default")
+
+    def _collect_inputs(self) -> tuple[dict[str, Any], list[str]]:
+        values: dict[str, Any] = {}
+        errors: list[str] = []
+        for inp in self._mode.inputs:
+            wid = f"#field-{inp.name}"
+            if inp.type == "select":
+                val = self.query_one(wid, Select).value
+                values[inp.name] = "" if val is Select.BLANK else str(val)
+            elif inp.type == "bool":
+                values[inp.name] = self.query_one(wid, Switch).value
+            elif inp.type == "textarea":
+                values[inp.name] = self.query_one(wid, TextArea).text.strip()
+            else:
+                values[inp.name] = self.query_one(wid, Input).value.strip()
+
+            if inp.required and not values[inp.name]:
+                errors.append(f"'{inp.label}' is required.")
+            if inp.type == "file" and values[inp.name]:
+                p = Path(str(values[inp.name])).expanduser()
+                if not p.exists():
+                    errors.append(f"File not found: {p}")
+        return values, errors
+
+    async def _execute_runner(self) -> None:
+        values, errors = self._collect_inputs()
+        log = self.query_one("#runner-log", RichLog)
+        preview = self.query_one("#runner-preview", Static)
+
+        if errors:
+            for e in errors:
+                log.write(f"⚠ {e}")
+            return
+
+        cmd, cwd, env = resolve_launch_command(
+            recipe=self._recipe,
+            mode=self._mode,
+            compat=self._compat,
+            input_values=values,
+        )
+
+        self._running = True
+        self.query_one("#btn-runner-go", Button).disabled = True
+        self.query_one("#btn-runner-stop", Button).disabled = False
+        preview.update("")
+        log.clear()
+        log.write(f"$ {' '.join(cmd)}")
+
+        outputs: list[Path] = []
+        try:
+            kwargs: dict[str, Any] = {}
+            if is_windows():
+                kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+            else:
+                kwargs["start_new_session"] = True
+
+            self._proc = await asyncio.create_subprocess_exec(
+                *cmd,
+                cwd=str(cwd),
+                env=env,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.STDOUT,
+                **kwargs,
+            )
+            assert self._proc.stdout is not None
+            while True:
+                raw = await self._proc.stdout.readline()
+                if not raw:
+                    break
+                line = raw.decode("utf-8", errors="replace").rstrip("\r\n")
+                if line.startswith("LOCALSPACE_OUTPUT:"):
+                    out_path = Path(line.split(":", 1)[1].strip())
+                    outputs.append(out_path)
+                else:
+                    log.write(line)
+            rc = await self._proc.wait()
+            if rc == 0:
+                log.write("✓ Completed successfully!")
+                self._render_outputs(outputs)
+            else:
+                log.write(f"✖ Process exited with code {rc}")
+        except Exception as exc:
+            log.write(f"✖ Error: {exc}")
+        finally:
+            self._running = False
+            self._proc = None
+            if self.is_mounted:
+                self.query_one("#btn-runner-go", Button).disabled = False
+                self.query_one("#btn-runner-stop", Button).disabled = True
+
+    def _render_outputs(self, outputs: list[Path]) -> None:
+        if not outputs or not self.is_mounted:
+            return
+        preview = self.query_one("#runner-preview", Static)
+        first = outputs[-1]
+        if not first.exists():
+            return
+        ext = first.suffix.lower()
+        if ext in (".png", ".jpg", ".jpeg", ".webp", ".bmp"):
+            try:
+                art = render_image_halfblock(first, max_width=52, max_height=14)
+                combined = Text()
+                combined.append(f"Image Output: {first}\n", style="bold green")
+                combined.append_text(art)
+                preview.update(combined)
+                return
+            except Exception:
+                pass
+        if ext == ".wav":
+            wf = render_wav_waveform(first, width=48)
+            preview.update(Text(f"🔊 {first}\n{wf}", style="bold cyan"))
+            return
+        listing = "\n".join(f"• {p}" for p in outputs)
+        preview.update(Text(f"Saved Output(s):\n{listing}", style="bold green"))
+
+    async def _stop_proc(self) -> None:
+        if self._proc and self._proc.returncode is None:
+            try:
+                if is_windows():
+                    subprocess.run(["taskkill", "/F", "/T", "/PID", str(self._proc.pid)], check=False)
+                else:
+                    os.killpg(os.getpgid(self._proc.pid), signal.SIGTERM)
+            except Exception:
+                self._proc.kill()
+
+    async def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "btn-runner-go" and not self._running:
+            asyncio.create_task(self._execute_runner())
+        elif event.button.id == "btn-runner-stop":
+            await self._stop_proc()
+        elif event.button.id == "btn-runner-close":
+            await self._stop_proc()
+            self.dismiss(None)
+
+    async def action_close_modal(self) -> None:
+        await self._stop_proc()
+        self.dismiss(None)

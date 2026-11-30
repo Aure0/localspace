@@ -1,0 +1,79 @@
+id: comfyui
+name: "ComfyUI"
+tagline: "Node-based generative studio for Flux, SDXL, Wan2.1 & LTX-Video"
+description: |
+  The gold-standard modular node graph interface for local image and video generation.
+  LocalSpace provisions an isolated Python 3.12 environment, pins the exact PyTorch CUDA
+  or CPU wheels for your hardware, and injects optimal VRAM management flags automatically.
+category: image
+icon: "🧩"
+tags: ["image", "video", "flux", "sdxl", "diffusion", "nodes"]
+homepage: "https://www.comfy.org/"
+repo_url: "https://github.com/comfyanonymous/ComfyUI"
+license: "GPL-3.0"
+
+requirements:
+  min_vram_gb: 4
+  recommended_vram_gb: 8
+  min_ram_gb: 8
+  disk_gb: 8
+  cpu_supported: true
+  cpu_fast: false
+  platforms: ["linux", "windows"]
+  system_tools: ["uv", "git"]
+
+install:
+  strategy: python_git
+  python_version: "3.12"
+  git_repo: "https://github.com/comfyanonymous/ComfyUI.git"
+  torch_required: true
+  torch_packages: ["torch", "torchvision", "torchaudio"]
+  requirements_files: ["requirements.txt"]
+  skip_packages: ["torch", "torchvision", "torchaudio"]
+  verify_command: ["{python}", "-c", "import torch, safetensors, einops; print('ComfyUI deps OK · CUDA:', torch.cuda.is_available())"]
+
+models:
+  - id: sdxl-turbo
+    name: "SDXL Turbo 1.0 (1-Step Fast Checkpoint)"
+    source: huggingface
+    repo_id: "stabilityai/sdxl-turbo"
+    filename: "sd_xl_turbo_1.0_fp16.safetensors"
+    dest_subdir: "repo:models/checkpoints"
+    size_gb: 6.9
+    min_vram_gb: 6
+    min_ram_gb: 12
+    default_for_tiers: ["medium", "high", "ultra"]
+    description: "Real-time 1–4 step SDXL image generation checkpoint ready for ComfyUI."
+
+  - id: sd15-pruned
+    name: "Stable Diffusion 1.5 (FP16 Lightweight)"
+    source: huggingface
+    repo_id: "Comfy-Org/stable-diffusion-v1-5-archive"
+    filename: "v1-5-pruned-emaonly-fp16.safetensors"
+    dest_subdir: "repo:models/checkpoints"
+    size_gb: 2.1
+    min_vram_gb: 4
+    min_ram_gb: 8
+    default_for_tiers: ["cpu", "low"]
+    description: "Compact classic checkpoint that runs even on 4GB GPUs or CPU."
+
+launch:
+  default_mode: webui
+  env:
+    PYTORCH_CUDA_ALLOC_CONF: "expandable_segments:True"
+  tier_args:
+    cpu: ["--cpu"]
+    low: ["--lowvram"]
+    medium: ["--normalvram"]
+    high: ["--normalvram"]
+    ultra: ["--highvram"]
+  modes:
+    webui:
+      kind: webui
+      label: "Launch ComfyUI"
+      description: "Start the ComfyUI node graph server with hardware-tuned VRAM flags."
+      command: ["{python}", "main.py", "--listen", "{host}", "--port", "{port}", "{tier_args}"]
+      working_dir: repo
+      default_port: 8188
+      ready_pattern: "To see the GUI go to:"
+      health_path: "/system_stats"

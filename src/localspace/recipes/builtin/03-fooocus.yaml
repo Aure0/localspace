@@ -1,0 +1,58 @@
+id: fooocus
+name: "Fooocus SDXL"
+tagline: "Zero-tweaking, Midjourney-quality local image generation"
+description: |
+  Built by lllyasviel to eliminate prompt-engineering complexity. Type a plain-English
+  description and Fooocus handles GPT-2 prompt expansion, style presets, inpainting,
+  and upscaling automatically. Ideal when you want stunning images fast without node graphs.
+category: image
+icon: "🎨"
+tags: ["sdxl", "image-gen", "inpainting", "beginner-friendly", "gradio"]
+homepage: "https://github.com/lllyasviel/Fooocus"
+repo_url: "https://github.com/lllyasviel/Fooocus"
+license: "GPL-3.0"
+
+requirements:
+  min_vram_gb: 4
+  recommended_vram_gb: 8
+  min_ram_gb: 8
+  disk_gb: 10
+  cpu_supported: true
+  cpu_fast: false
+  platforms: ["linux", "windows"]
+  system_tools: ["uv", "git"]
+
+install:
+  strategy: python_git
+  python_version: "3.10"
+  git_repo: "https://github.com/lllyasviel/Fooocus.git"
+  torch_required: true
+  torch_packages: ["torch", "torchvision"]
+  onnxruntime_required: true
+  requirements_files: ["requirements_versions.txt"]
+  skip_packages: ["torch", "torchvision", "torchaudio", "onnxruntime", "onnxruntime-gpu"]
+  verify_command: ["{python}", "-c", "import torch, gradio, einops, safetensors; print('Fooocus deps OK · CUDA:', torch.cuda.is_available())"]
+  post_install_notes: "Fooocus automatically downloads its default JuggernautXL checkpoint (~6.6 GB) on first launch."
+
+models: []
+
+launch:
+  default_mode: webui
+  env:
+    PYTORCH_CUDA_ALLOC_CONF: "expandable_segments:True"
+  tier_args:
+    cpu: ["--always-cpu", "--disable-xformers"]
+    low: ["--always-low-vram", "--disable-xformers"]
+    medium: ["--disable-xformers"]
+    high: []
+    ultra: ["--always-high-vram"]
+  modes:
+    webui:
+      kind: webui
+      label: "Launch Fooocus"
+      description: "Launch Fooocus SDXL Gradio interface (auto-downloads default model on first run)."
+      command: ["{python}", "entry_with_update.py", "--listen", "{host}", "--port", "{port}", "--disable-analytics", "{tier_args}"]
+      working_dir: repo
+      default_port: 7865
+      ready_pattern: "App started successful|Running on local URL"
+      health_path: "/"

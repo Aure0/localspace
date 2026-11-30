@@ -1,0 +1,422 @@
+/* LocalSpace — Modern, Clean & Accessible Textual CSS */
+
+Screen {
+    background: $background;
+    color: $foreground;
+}
+
+/* Top Brand & Telemetry Header */
+TopBar {
+    dock: top;
+    height: 3;
+    background: $surface;
+    border-bottom: solid $panel;
+    padding: 0 2;
+    layout: horizontal;
+    align-vertical: middle;
+}
+
+TopBar #brand-box {
+    width: auto;
+    height: 100%;
+    content-align: left middle;
+    padding-right: 2;
+}
+
+TopBar #hw-pill {
+    width: 1fr;
+    height: 100%;
+    content-align: center middle;
+    color: $accent;
+}
+
+TopBar #telemetry-pill {
+    width: auto;
+    height: 100%;
+    content-align: right middle;
+    color: $foreground;
+}
+
+/* Main Tabbed Content */
+#main-tabs {
+    height: 1fr;
+}
+
+#main-tabs > ContentSwitcher {
+    height: 1fr;
+}
+
+TabPane {
+    padding: 1 2;
+    height: 1fr;
+}
+
+/* Filter Toolbar in Spaces Tab */
+#filter-bar {
+    height: 3;
+    layout: horizontal;
+    align-vertical: middle;
+    margin-bottom: 1;
+}
+
+#search-input {
+    width: 1fr;
+    min-width: 18;
+    max-width: 30;
+    margin-right: 1;
+}
+
+.cat-btn {
+    min-width: 5;
+    width: auto;
+    height: 3;
+    padding: 0 1;
+    margin-right: 1;
+    border: none;
+    background: $surface;
+    color: $foreground;
+}
+
+.cat-btn.-active {
+    background: $primary;
+    color: $background;
+    text-style: bold;
+}
+
+#btn-installed-filter {
+    min-width: 11;
+    width: auto;
+    height: 3;
+    padding: 0 1;
+    border: none;
+    background: $surface;
+    color: $foreground;
+}
+
+#btn-installed-filter.-active {
+    background: $success;
+    color: $background;
+    text-style: bold;
+}
+
+/* Split Catalog Layout */
+#spaces-split {
+    height: 1fr;
+    layout: horizontal;
+}
+
+#space-list-pane {
+    width: 38;
+    min-width: 34;
+    max-width: 46;
+    height: 1fr;
+    background: $surface;
+    border: round $panel;
+    padding: 0;
+    margin-right: 1;
+}
+
+#space-list-pane:focus-within {
+    border: round $primary;
+}
+
+#space-list {
+    height: 1fr;
+    background: transparent;
+}
+
+SpaceListItem {
+    height: auto;
+    padding: 0 1;
+    border-bottom: solid $panel 50%;
+    background: transparent;
+}
+
+SpaceListItem:hover {
+    background: $panel 60%;
+}
+
+ListView > ListItem.--highlight {
+    background: $panel;
+    border-left: thick $primary;
+}
+
+#space-detail-pane {
+    width: 1fr;
+    height: 1fr;
+    background: $surface;
+    border: round $panel;
+    padding: 1 2;
+}
+
+/* Detail Inspector Elements */
+.detail-hero {
+    height: auto;
+    margin-bottom: 1;
+}
+
+.detail-actions {
+    height: auto;
+    layout: horizontal;
+    margin: 1 0;
+}
+
+.detail-actions Button {
+    min-width: 11;
+    width: auto;
+    padding: 0 2;
+    margin-right: 1;
+}
+
+.section-card {
+    background: $background 60%;
+    border: round $panel;
+    padding: 1 2;
+    margin-bottom: 1;
+    height: auto;
+}
+
+.section-title {
+    color: $primary;
+    text-style: bold;
+    margin-bottom: 1;
+}
+
+/* Running Processes Tab */
+#running-split {
+    height: 1fr;
+    layout: horizontal;
+}
+
+#running-list-pane {
+    width: 36;
+    height: 1fr;
+    background: $surface;
+    border: round $panel;
+    margin-right: 1;
+    padding: 1;
+}
+
+#running-console-pane {
+    width: 1fr;
+    height: 1fr;
+    background: $surface;
+    border: round $panel;
+    padding: 1 2;
+}
+
+#running-toolbar {
+    height: auto;
+    layout: horizontal;
+    align-vertical: middle;
+    margin-bottom: 1;
+}
+
+#running-toolbar Button {
+    margin-right: 1;
+}
+
+#running-url {
+    width: 1fr;
+    content-align: left middle;
+    color: $accent;
+    text-style: bold;
+}
+
+#running-log {
+    height: 1fr;
+    background: $background;
+    border: round $panel;
+    padding: 0 1;
+}
+
+/* Hardware Dashboard Tab */
+#hw-meters-row {
+    height: 9;
+    layout: horizontal;
+    margin-bottom: 1;
+}
+
+.meter-card {
+    width: 1fr;
+    height: 100%;
+    background: $surface;
+    border: round $panel;
+    padding: 1 2;
+    margin-right: 1;
+}
+
+.meter-card:last-child {
+    margin-right: 0;
+}
+
+.meter-card Sparkline {
+    height: 2;
+    margin-top: 1;
+}
+
+#hw-bottom-row {
+    height: 1fr;
+    layout: horizontal;
+}
+
+#hw-specs-card {
+    width: 3fr;
+    height: 1fr;
+    background: $surface;
+    border: round $panel;
+    padding: 1 2;
+    margin-right: 1;
+}
+
+#hw-tools-card {
+    width: 2fr;
+    height: 1fr;
+    background: $surface;
+    border: round $panel;
+    padding: 1 2;
+}
+
+/* Models Vault Tab */
+#models-toolbar {
+    height: 3;
+    layout: horizontal;
+    align-vertical: middle;
+    margin-bottom: 1;
+}
+
+#models-summary {
+    width: 1fr;
+    content-align: left middle;
+}
+
+#models-toolbar Button {
+    margin-left: 1;
+}
+
+#models-table {
+    height: 1fr;
+    background: $surface;
+    border: round $panel;
+}
+
+/* Modals */
+ModalScreen {
+    align: center middle;
+    background: $background 70%;
+}
+
+.modal-dialog {
+    width: 86%;
+    max-width: 112;
+    height: 84%;
+    max-height: 44;
+    background: $surface;
+    border: heavy $primary;
+    padding: 1 2;
+}
+
+.modal-dialog-compact {
+    width: 72;
+    height: auto;
+    max-height: 34;
+    background: $surface;
+    border: heavy $primary;
+    padding: 1 2;
+}
+
+.modal-header {
+    height: auto;
+    margin-bottom: 1;
+    border-bottom: solid $panel;
+    padding-bottom: 1;
+}
+
+.modal-footer {
+    height: 3;
+    layout: horizontal;
+    align-horizontal: right;
+    align-vertical: middle;
+    margin-top: 1;
+}
+
+.modal-footer Button {
+    margin-left: 1;
+}
+
+/* Install Modal */
+#install-progress-bar {
+    width: 100%;
+    margin: 1 0;
+}
+
+#install-log {
+    height: 1fr;
+    background: $background;
+    border: round $panel;
+    padding: 0 1;
+}
+
+/* Native Runner Modal */
+#runner-body {
+    height: 1fr;
+    layout: horizontal;
+}
+
+#runner-form-scroll {
+    width: 44;
+    min-width: 34;
+    height: 1fr;
+    background: $background 50%;
+    border: round $panel;
+    padding: 1 2;
+    margin-right: 1;
+}
+
+#runner-output-pane {
+    width: 1fr;
+    height: 1fr;
+    background: $background;
+    border: round $panel;
+    padding: 1 1;
+}
+
+.form-field-label {
+    color: $accent;
+    text-style: bold;
+    margin-top: 1;
+}
+
+.form-field-help {
+    color: $foreground 65%;
+    margin-bottom: 1;
+}
+
+/* Terminal Chat Modal */
+#chat-history {
+    height: 1fr;
+    background: $background;
+    border: round $panel;
+    padding: 1 2;
+    margin-bottom: 1;
+}
+
+#chat-input-row {
+    height: 3;
+    layout: horizontal;
+}
+
+#chat-prompt {
+    width: 1fr;
+    margin-right: 1;
+}
+
+#chat-status {
+    height: 1;
+    color: $accent;
+    margin-bottom: 1;
+}
+
+Footer {
+    background: $surface;
+}

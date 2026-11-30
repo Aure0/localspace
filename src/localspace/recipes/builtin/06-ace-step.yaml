@@ -1,0 +1,75 @@
+id: ace-step
+name: "ACE-Step 1.5 Music"
+tagline: "Open-source local song & music generation with lyrics, vocals & styles"
+description: |
+  The leading open-source foundation model for full-song local music creation (an open
+  alternative to cloud music generators). Generate complete songs with lyrics, genre tags,
+  and instrumentals. LocalSpace decouples PyTorch from upstream's hardcoded CUDA wheel
+  so it installs cleanly on your exact CUDA version or CPU without dependency clashes.
+category: audio
+icon: "🎵"
+tags: ["music", "songs", "audio-gen", "lyrics", "diffusion", "gradio"]
+homepage: "https://github.com/ACE-Step/ACE-Step-1.5"
+repo_url: "https://github.com/ACE-Step/ACE-Step-1.5"
+license: "MIT"
+
+requirements:
+  min_vram_gb: 4
+  recommended_vram_gb: 12
+  min_ram_gb: 12
+  disk_gb: 12
+  cpu_supported: true
+  cpu_fast: false
+  platforms: ["linux", "windows"]
+  system_tools: ["uv", "git", "ffmpeg"]
+
+install:
+  strategy: python_git
+  python_version: "3.11"
+  git_repo: "https://github.com/ACE-Step/ACE-Step-1.5.git"
+  torch_required: true
+  torch_packages: ["torch", "torchvision", "torchaudio"]
+  editable_no_deps: true
+  extra_packages:
+    - "transformers>=4.51.0,<4.58.0"
+    - "diffusers>=0.37.0"
+    - "gradio>=5.20.0"
+    - "matplotlib>=3.7.5"
+    - "scipy>=1.10.1"
+    - "soundfile>=0.13.1"
+    - "loguru>=0.7.3"
+    - "einops>=0.8.1"
+    - "accelerate>=1.12.0"
+    - "fastapi>=0.110.0"
+    - "diskcache"
+    - "uvicorn[standard]>=0.27.0"
+    - "python-multipart>=0.0.18"
+    - "numba>=0.60.0"
+    - "vector-quantize-pytorch>=1.27.15"
+    - "toml"
+    - "huggingface-hub>=0.26.0"
+  verify_command: ["{python}", "-c", "import torch, acestep; print('ACE-Step ready · CUDA:', torch.cuda.is_available())"]
+  post_install_notes: "Core ACE-Step weights (~6–10 GB) download automatically on first launch."
+
+models: []
+
+launch:
+  default_mode: webui
+  env:
+    PYTORCH_CUDA_ALLOC_CONF: "expandable_segments:True"
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--offload_to_cpu", "true"]
+    medium: ["--offload_to_cpu", "true"]
+    high: ["--offload_to_cpu", "true"]
+    ultra: []
+  modes:
+    webui:
+      kind: webui
+      label: "Launch Music Studio"
+      description: "Launch the ACE-Step 1.5 Gradio music generation studio."
+      command: ["{python}", "-m", "acestep.acestep_v15_pipeline", "--server-name", "{host}", "--port", "{port}", "{tier_args}"]
+      working_dir: repo
+      default_port: 7866
+      ready_pattern: "Running on local URL|127\\.0\\.0\\.1|Uvicorn running"
+      health_path: "/"

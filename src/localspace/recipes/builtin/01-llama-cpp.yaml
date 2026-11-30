@@ -1,0 +1,111 @@
+id: llama-cpp
+name: "llama.cpp Studio"
+tagline: "Blazing-fast local LLMs with native terminal chat & built-in WebUI"
+description: |
+  Official ggml-org/llama.cpp engine with zero-compile prebuilt CUDA & CPU binaries.
+  Automatically downloads the matching CUDA runtime libraries alongside llama-server,
+  selects the ideal GGUF quantization for your VRAM/RAM, and lets you chat directly
+  in the terminal or open llama.cpp's modern browser UI.
+category: llm
+icon: "🦙"
+tags: ["llm", "chat", "gguf", "qwen", "llama", "openai-api"]
+homepage: "https://github.com/ggml-org/llama.cpp"
+repo_url: "https://github.com/ggml-org/llama.cpp"
+license: "MIT"
+
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 6
+  min_ram_gb: 4
+  disk_gb: 3
+  cpu_supported: true
+  cpu_fast: true
+  platforms: ["linux", "windows"]
+  system_tools: []
+
+install:
+  strategy: github_release
+  github_release:
+    repo: "ggml-org/llama.cpp"
+    release_tag_regex: "^b\\d+$"
+    binary_name: "llama-server"
+    supports_cuda_runtime: true
+  verify_command: ["{binary}", "--version"]
+  post_install_notes: "Download any GGUF model below or launch directly — LocalSpace auto-downloads the best model for your hardware."
+
+models:
+  - id: qwen25-1.5b-q4
+    name: "Qwen 2.5 1.5B Instruct (Q4_K_M)"
+    source: huggingface
+    repo_id: "Qwen/Qwen2.5-1.5B-Instruct-GGUF"
+    filename: "qwen2.5-1.5b-instruct-q4_k_m.gguf"
+    dest_subdir: "gguf"
+    size_gb: 1.1
+    min_vram_gb: 0
+    min_ram_gb: 4
+    default_for_tiers: ["cpu"]
+    description: "Ultra-fast, lightweight model ideal for CPU laptops and quick local chat."
+
+  - id: qwen25-3b-q4
+    name: "Qwen 2.5 3B Instruct (Q4_K_M)"
+    source: huggingface
+    repo_id: "Qwen/Qwen2.5-3B-Instruct-GGUF"
+    filename: "qwen2.5-3b-instruct-q4_k_m.gguf"
+    dest_subdir: "gguf"
+    size_gb: 2.1
+    min_vram_gb: 3
+    min_ram_gb: 6
+    default_for_tiers: ["low"]
+    description: "Sharp 3B assistant that flies on 4GB VRAM GPUs or 8GB+ CPUs."
+
+  - id: qwen25-7b-q4
+    name: "Qwen 2.5 7B Instruct (Q4_K_M)"
+    source: huggingface
+    repo_id: "bartowski/Qwen2.5-7B-Instruct-GGUF"
+    filename: "Qwen2.5-7B-Instruct-Q4_K_M.gguf"
+    dest_subdir: "gguf"
+    size_gb: 4.7
+    min_vram_gb: 6
+    min_ram_gb: 8
+    default_for_tiers: ["medium", "high"]
+    description: "Sweet-spot daily driver for coding, reasoning, and general chat on 6-12GB GPUs."
+
+  - id: qwen25-14b-q4
+    name: "Qwen 2.5 14B Instruct (Q4_K_M)"
+    source: huggingface
+    repo_id: "bartowski/Qwen2.5-14B-Instruct-GGUF"
+    filename: "Qwen2.5-14B-Instruct-Q4_K_M.gguf"
+    dest_subdir: "gguf"
+    size_gb: 9.0
+    min_vram_gb: 12
+    min_ram_gb: 16
+    default_for_tiers: ["ultra"]
+    description: "High-intelligence 14B powerhouse for 16GB-24GB+ NVIDIA GPUs."
+
+launch:
+  default_mode: terminal_chat
+  tier_args:
+    cpu: ["-ngl", "0", "-c", "4096"]
+    low: ["-ngl", "24", "-c", "4096"]
+    medium: ["-ngl", "99", "-c", "8192"]
+    high: ["-ngl", "99", "-c", "16384"]
+    ultra: ["-ngl", "99", "-c", "32768"]
+  modes:
+    terminal_chat:
+      kind: native_chat
+      label: "Terminal Chat"
+      description: "Chat directly inside the terminal UI backed by llama-server's OpenAI API."
+      command: ["{binary}", "-m", "{model_path}", "--host", "{host}", "--port", "{port}", "{tier_args}"]
+      working_dir: space
+      default_port: 8080
+      ready_pattern: "listening on|server is listening|HTTP server listening"
+      health_path: "/health"
+    webui:
+      kind: webui
+      label: "Launch WebUI"
+      description: "Start llama-server with its built-in browser chat interface and OpenAI API."
+      command: ["{binary}", "-m", "{model_path}", "--host", "{host}", "--port", "{port}", "{tier_args}"]
+      working_dir: space
+      default_port: 8080
+      ready_pattern: "listening on|server is listening|HTTP server listening"
+      health_path: "/health"
