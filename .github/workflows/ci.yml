@@ -37,5 +37,10 @@ jobs:
       - name: Lint with Ruff
         run: uv run ruff check src tests
 
+      - name: Build & verify wheel packaging
+        run: |
+          uv build --wheel --out-dir dist-ci
+          uv run python -c "import glob, zipfile; whl = glob.glob('dist-ci/*.whl')[0]; names = set(zipfile.ZipFile(whl).namelist()); assert 'localspace/tui/styles/app.tcss' in names; assert 'localspace/runners/ocr_runner.py' in names; assert sum(n.startswith('localspace/recipes/builtin/') and n.endswith('.yaml') for n in names) >= 55; print('Wheel OK:', whl, len(names), 'files')"
+
       - name: Run test suite
         run: uv run pytest -v
