@@ -264,9 +264,9 @@ TabPane {
 }
 
 #category-rail-pane {
-    width: 23;
-    min-width: 22;
-    max-width: 25;
+    width: 24;
+    min-width: 24;
+    max-width: 26;
     height: 1fr;
     background: $surface;
     border: round $panel;

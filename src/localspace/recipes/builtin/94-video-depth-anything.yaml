@@ -1,0 +1,97 @@
+id: video-depth-anything
+name: Video Depth Anything Studio
+tagline: Temporally consistent, flicker-free depth videos for Blender, Nuke & After Effects VFX
+description: >
+  Official upstream WebUI for DepthAnything/Video-Depth-Anything (CVPR 2025). Generates
+  temporally coherent, super-smooth depth-map videos of arbitrary length for 3D compositing,
+  depth-of-field rack focus, and VFX — automatically skipping decord/xformers so its built-in
+  OpenCV backend runs cleanly on both Windows and Linux in 6–8 GB VRAM.
+category: video
+icon: "🗻"
+tags:
+  - video
+  - depth
+  - vfx
+  - video-depth-anything
+  - compositing
+  - temporal
+homepage: https://videodepthanything.github.io/
+repo_url: https://github.com/DepthAnything/Video-Depth-Anything
+license: Apache-2.0
+requirements:
+  min_vram_gb: 4
+  recommended_vram_gb: 8
+  min_ram_gb: 10
+  disk_gb: 4
+  cpu_supported: true
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+    - git
+    - ffmpeg
+install:
+  strategy: python_git
+  python_version: "3.11"
+  git_repo: https://github.com/DepthAnything/Video-Depth-Anything.git
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+  requirements_files:
+    - requirements.txt
+  skip_packages:
+    - torch
+    - torchvision
+    - decord
+    - xformers
+    - OpenEXR
+  extra_packages:
+    - gradio>=4.44.0
+    - huggingface-hub>=0.26.0
+  patches:
+    - description: Bind Video Depth Anything Gradio WebUI to LocalSpace host & port
+      kind: replace_text
+      target: app.py
+      pattern: "demo.launch()"
+      replacement: "demo.launch(server_name=__import__('os').environ.get('LOCALSPACE_HOST', '127.0.0.1'), server_port=int(__import__('os').environ.get('LOCALSPACE_PORT', '7948')))"
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, cv2, imageio, gradio; print('Video Depth Anything ready · CUDA:', torch.cuda.is_available())"
+models:
+  - id: video-depth-anything-small
+    name: "Video Depth Anything Small (~110 MB)"
+    source: huggingface
+    repo_id: depth-anything/Video-Depth-Anything-Small
+    dest_subdir: "repo:checkpoints"
+    size_gb: 0.11
+    min_vram_gb: 4
+    min_ram_gb: 8
+    default_for_tiers: ["cpu", "low", "medium", "high", "ultra"]
+    description: "Fast 8 GB VRAM friendly Video Depth Anything Small checkpoint."
+launch:
+  default_mode: webui
+  env:
+    LOCALSPACE_HOST: "{host}"
+    LOCALSPACE_PORT: "{port}"
+  tier_args:
+    cpu: []
+    low: []
+    medium: []
+    high: []
+    ultra: []
+  modes:
+    webui:
+      kind: webui
+      label: Launch Video Depth WebUI
+      description: Launch official Video Depth Anything temporal depth video WebUI.
+      command:
+        - "{python}"
+        - app.py
+      working_dir: repo
+      default_port: 7948
+      ready_pattern: Running on local URL|127\.0\.0\.1
+      health_path: /

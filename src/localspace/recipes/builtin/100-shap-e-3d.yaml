@@ -1,0 +1,83 @@
+id: shap-e-3d
+name: OpenAI Shap-E Text & Image-to-3D
+tagline: Fast Text-to-3D & Image-to-3D vertex-colored meshes (.glb / .ply) + 360° GIF in ~4 GB VRAM
+description: >
+  OpenAI's implicit 3D diffusion generator powered natively by Diffusers (openai/shap-e and
+  openai/shap-e-img2img) — zero nvdiffrast or C++ compiler errors on Windows! Generate
+  vertex-colored 3D meshes directly from plain English text OR a single image, inspect them
+  interactively in 3D, preview animated 360° turntables, and download .glb / .ply.
+category: 3d
+icon: "💠"
+tags:
+  - 3d
+  - text-to-3d
+  - image-to-3d
+  - shap-e
+  - openai
+  - diffusers
+homepage: https://github.com/openai/shap-e
+repo_url: https://github.com/huggingface/diffusers
+license: MIT
+requirements:
+  min_vram_gb: 4
+  recommended_vram_gb: 6
+  min_ram_gb: 8
+  disk_gb: 5
+  cpu_supported: true
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+  extra_packages:
+    - diffusers>=0.32.0
+    - transformers>=4.46.0
+    - accelerate>=1.0.0
+    - trimesh>=4.5.0
+    - imageio>=2.34.0
+    - pillow>=10.4.0
+    - gradio>=4.44.0
+  bundled_runner: studio_3d_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, diffusers, trimesh, gradio; from diffusers import ShapEPipeline; print('OpenAI Shap-E 3D Studio ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch OpenAI Shap-E Text-to-3D & Image-to-3D Studio.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - shap_e
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7954
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

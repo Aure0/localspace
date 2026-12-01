@@ -1,0 +1,82 @@
+id: depth-to-3d-scene
+name: Photo-to-3D Point Cloud & Mesh
+tagline: Turn any single photograph into an interactive textured 3D .GLB mesh & .PLY point cloud
+description: >
+  Lift any ordinary photograph into an explorable 3D relief scene in seconds using Depth Anything
+  V2 + Trimesh with automatic flying-edge discontinuity pruning, depth extrusion & smoothing
+  sliders, camera FOV controls, live interactive browser 3D viewer, and .glb / .ply downloads.
+category: 3d
+icon: "🗻"
+tags:
+  - 3d
+  - photo-to-3d
+  - point-cloud
+  - depth
+  - glb
+  - ply
+  - cpu-fast
+homepage: https://github.com/mikedh/trimesh
+repo_url: https://github.com/mikedh/trimesh
+license: MIT
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 2
+  min_ram_gb: 4
+  disk_gb: 2
+  cpu_supported: true
+  cpu_fast: true
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+  extra_packages:
+    - transformers>=4.46.0
+    - trimesh>=4.5.0
+    - opencv-python-headless>=4.10.0
+    - pillow>=10.4.0
+    - numpy>=1.26.0
+    - gradio>=4.44.0
+  bundled_runner: studio_3d_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, transformers, trimesh, cv2, gradio; print('Photo-to-3D Scene Studio ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch Photo-to-3D Relief Mesh & Point Cloud Studio.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - depth_to_3d
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7958
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

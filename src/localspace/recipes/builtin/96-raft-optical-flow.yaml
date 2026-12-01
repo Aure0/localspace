@@ -1,0 +1,80 @@
+id: raft-optical-flow
+name: RAFT Optical Flow VFX (VoC)
+tagline: Classic Visions of Chaos dense optical flow color-wheel, heatmaps & motion vectors
+description: >
+  Pure-PyTorch TorchVision RAFT Large & RAFT Small optical flow VFX studio inspired by Visions
+  of Chaos — zero external repo or C++ compilation needed! Renders Side-by-Side Original+Flow
+  plates, vibrant HSV color-wheel motion fields, motion magnitude heatmaps, and vector quiver
+  overlays with original audio preserved via FFmpeg.
+category: video
+icon: "🌊"
+tags:
+  - video
+  - optical-flow
+  - raft
+  - vfx
+  - voc-classic
+  - motion
+homepage: https://pytorch.org/vision/main/models/raft.html
+repo_url: https://github.com/pytorch/vision
+license: BSD-3-Clause
+requirements:
+  min_vram_gb: 2
+  recommended_vram_gb: 6
+  min_ram_gb: 8
+  disk_gb: 2
+  cpu_supported: true
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+    - ffmpeg
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+  extra_packages:
+    - opencv-python-headless>=4.10.0
+    - numpy>=1.26.0
+    - gradio>=4.44.0
+  bundled_runner: video_vfx_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, cv2, gradio; from torchvision.models.optical_flow import raft_large; print('RAFT Optical Flow Studio ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch RAFT Dense Optical Flow VFX Studio (Color-Wheel, Heatmap & Quiver).
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - raft_flow
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7950
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

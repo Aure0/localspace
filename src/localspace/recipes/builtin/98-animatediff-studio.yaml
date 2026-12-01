@@ -1,0 +1,85 @@
+id: animatediff-studio
+name: AnimateDiff-Lightning Studio
+tagline: 4-step text-to-video + 6 cinematic Camera MotionLoRAs (Zoom, Pan, Tilt) for 8 GB GPUs
+description: >
+  ByteDance's ultra-fast 2/4/8-step AnimateDiff-Lightning paired with 6 official Camera
+  MotionLoRAs (Zoom In/Out, Pan Left/Right, Tilt Up/Down) and switchable photorealistic/anime
+  SD 1.5 backbones — running smoothly in 6–8 GB VRAM via FP16 model offload and VAE slicing,
+  exporting both MP4 video and shareable animated GIFs.
+category: video
+icon: "🎬"
+tags:
+  - video
+  - animatediff
+  - lightning
+  - motion-lora
+  - text-to-video
+  - diffusers
+homepage: https://huggingface.co/ByteDance/AnimateDiff-Lightning
+repo_url: https://github.com/huggingface/diffusers
+license: Apache-2.0
+requirements:
+  min_vram_gb: 6
+  recommended_vram_gb: 8
+  min_ram_gb: 12
+  disk_gb: 8
+  cpu_supported: false
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+    - ffmpeg
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+  extra_packages:
+    - diffusers>=0.32.0
+    - transformers>=4.46.0
+    - accelerate>=1.0.0
+    - peft>=0.13.0
+    - safetensors>=0.4.5
+    - imageio>=2.34.0
+    - imageio-ffmpeg>=0.5.1
+    - gradio>=4.44.0
+  bundled_runner: video_vfx_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, diffusers, peft, gradio; from diffusers import AnimateDiffPipeline; print('AnimateDiff-Lightning Studio ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch AnimateDiff-Lightning + Camera MotionLoRA Video Studio.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - animatediff
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7952
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

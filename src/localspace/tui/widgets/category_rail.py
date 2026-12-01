@@ -59,7 +59,7 @@ class CategoryRailItem(ListItem):
             f"{name:<14}",
             style="bold" if self.filter_key in ("all", "favorites", "installed") else "",
         )
-        t.append(f" {self.count:>2}", style="dim")
+        t.append(f" {self.count:>3}", style="dim")
         return t
 
     def update_count(self, count: int) -> None:

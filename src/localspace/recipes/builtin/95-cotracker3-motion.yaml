@@ -1,0 +1,89 @@
+id: cotracker3-motion
+name: Meta CoTracker3 Motion Tracker
+tagline: Track dense point grids across occlusions in any video + CSV trajectory & trail MP4 export
+description: >
+  Meta AI Research's CoTracker3 dense point motion tracker (facebookresearch/co-tracker)
+  wrapped in a dedicated Tokyo Night LocalSpace Studio. Supports Offline (highest accuracy)
+  and Online streaming modes, configurable N×N tracking grids, motion trail overlays, and
+  exportable 2D point trajectories (.csv) for Blender/After Effects VFX tracking.
+category: video
+icon: "🎯"
+tags:
+  - video
+  - tracking
+  - cotracker3
+  - vfx
+  - motion
+  - meta
+homepage: https://cotracker3.github.io/
+repo_url: https://github.com/facebookresearch/co-tracker
+license: Apache-2.0
+requirements:
+  min_vram_gb: 4
+  recommended_vram_gb: 8
+  min_ram_gb: 8
+  disk_gb: 3
+  cpu_supported: true
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+    - git
+    - ffmpeg
+install:
+  strategy: python_git
+  python_version: "3.11"
+  git_repo: https://github.com/facebookresearch/co-tracker.git
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+  editable_no_deps: true
+  extra_packages:
+    - einops>=0.8.0
+    - timm>=1.0.0
+    - opencv-python-headless>=4.10.0
+    - imageio>=2.34.0
+    - matplotlib>=3.9.0
+    - numpy>=1.26.0
+    - gradio>=4.44.0
+  bundled_runner: video_vfx_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, cotracker, cv2, gradio; print('Meta CoTracker3 Studio ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch Meta CoTracker3 Dense Point Motion Tracker Studio.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - cotracker3
+        - --webui
+        - --repo-dir
+        - "{repo}"
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7949
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

@@ -1,0 +1,83 @@
+id: video-upscale-studio
+name: Real-ESRGAN Video Upscaler (VoC)
+tagline: Frame-by-frame 2x/4x AI video super-resolution with tiling & lossless audio passthrough
+description: >
+  Visions of Chaos inspired AI Video Super-Resolution studio powered by Spandrel FP16 tiled
+  inference (zero basicsr compile failures!). Includes 4 official Real-ESRGAN models (General
+  v3, AnimeVideo v3, x4plus, x2plus), live weight & frame progress bars, configurable H.264 CRF
+  quality, and automatic FFmpeg original audio track passthrough — safe on 8 GB GPUs.
+category: video
+icon: "✨"
+tags:
+  - video
+  - upscale
+  - super-resolution
+  - real-esrgan
+  - spandrel
+  - voc-classic
+homepage: https://github.com/xinntao/Real-ESRGAN
+repo_url: https://github.com/chaiNNer-org/spandrel
+license: BSD-3-Clause
+requirements:
+  min_vram_gb: 2
+  recommended_vram_gb: 6
+  min_ram_gb: 8
+  disk_gb: 3
+  cpu_supported: true
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+    - ffmpeg
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+  extra_packages:
+    - spandrel>=0.4.0
+    - opencv-python-headless>=4.10.0
+    - numpy>=1.26.0
+    - gradio>=4.44.0
+  bundled_runner: video_vfx_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, spandrel, cv2, gradio; print('Real-ESRGAN Video Upscaler ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch Real-ESRGAN AI Video Upscaler Studio with Audio Passthrough.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - video_upscale
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --models-dir
+        - "{models_dir}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7951
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

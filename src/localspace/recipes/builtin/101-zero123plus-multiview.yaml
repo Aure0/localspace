@@ -1,0 +1,81 @@
+id: zero123plus-multiview
+name: Zero123++ 6-View Turntable
+tagline: Consistent 6-angle 3D turnaround sheet & split views from a single object image (8 GB ready)
+description: >
+  SudoAI's Zero123++ (v1.2 & v1.1) multi-view diffusion studio powered natively by Diffusers
+  in FP16 with model CPU offload. Upload a single object photo and generate 6 geometrically
+  consistent camera viewpoints — automatically sliced into individual PNGs and bundled into
+  a downloadable .zip pack ready for 3D modeling or photogrammetry.
+category: 3d
+icon: "🔄"
+tags:
+  - 3d
+  - multi-view
+  - zero123plus
+  - turnaround
+  - diffusers
+  - photogrammetry
+homepage: https://github.com/SUDO-AI-3D/zero123plus
+repo_url: https://github.com/SUDO-AI-3D/zero123plus
+license: Apache-2.0
+requirements:
+  min_vram_gb: 4
+  recommended_vram_gb: 6
+  min_ram_gb: 8
+  disk_gb: 5
+  cpu_supported: true
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+  extra_packages:
+    - diffusers>=0.32.0
+    - transformers>=4.46.0
+    - accelerate>=1.0.0
+    - pillow>=10.4.0
+    - gradio>=4.44.0
+  bundled_runner: studio_3d_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, diffusers, gradio; print('Zero123++ Multi-View Studio ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch Zero123++ 6-View 3D Turntable Studio.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - zero123plus
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7955
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

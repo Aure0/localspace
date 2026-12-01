@@ -1,0 +1,85 @@
+id: dsine-normals-3d
+name: DSINE Surface Normals Studio
+tagline: CVPR 2024 ultra-sharp surface normal estimation for 3D assets, relighting & ControlNet
+description: >
+  Gwangbin Bae's DSINE (baegwangbin/DSINE, CVPR 2024) — razor-sharp tangent-space surface
+  normals with camera field-of-view control, live checkpoint download progress, and interactive
+  Before/After slider in < 2 GB VRAM.
+category: 3d
+icon: "◈"
+tags:
+  - 3d
+  - normals
+  - dsine
+  - relighting
+  - geometry
+  - cvpr
+homepage: https://github.com/baegwangbin/DSINE
+repo_url: https://github.com/baegwangbin/DSINE
+license: MIT
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 2
+  min_ram_gb: 4
+  disk_gb: 2
+  cpu_supported: true
+  cpu_fast: true
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+    - git
+install:
+  strategy: python_git
+  python_version: "3.11"
+  git_repo: https://github.com/baegwangbin/DSINE.git
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+  extra_packages:
+    - geffnet>=1.0.2
+    - numpy>=1.26.0
+    - pillow>=10.4.0
+    - gradio>=4.44.0
+  bundled_runner: studio_3d_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import sys, torch, geffnet, gradio; sys.path.insert(0, '{repo}'); import hubconf; print('DSINE Normals Studio ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch DSINE Ultra-Sharp Surface Normals Studio.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - dsine_normals
+        - --webui
+        - --repo-dir
+        - "{repo}"
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --models-dir
+        - "{models_dir}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7956
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

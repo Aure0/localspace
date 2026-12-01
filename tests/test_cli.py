@@ -33,7 +33,7 @@ def test_cli_list_grouped_and_filters(tmp_path: Path, monkeypatch) -> None:
     res = runner.invoke(app, ["list", "--json"])
     assert res.exit_code == 0
     items = json.loads(res.stdout)
-    assert len(items) == 90
+    assert len(items) == 105
     ids = {item["id"] for item in items}
     assert {
         "llama-cpp",
@@ -53,6 +53,13 @@ def test_cli_list_grouped_and_filters(tmp_path: Path, monkeypatch) -> None:
         "tangoflux-sfx",
         "basic-pitch-midi",
         "clap-audio-search",
+        "sadtalker-studio",
+        "cotracker3-motion",
+        "animatediff-studio",
+        "triposg-3d",
+        "shap-e-3d",
+        "nerfstudio-splat",
+        "mesh-optimizer-3d",
     }.issubset(ids)
 
     res_ocr = runner.invoke(app, ["list", "--category", "ocr", "--json"])

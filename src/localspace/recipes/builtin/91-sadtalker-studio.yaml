@@ -1,0 +1,101 @@
+id: sadtalker-studio
+name: SadTalker Talking Photo
+tagline: Single portrait photo + audio -> expressive 3D-motion talking head (still mode & pose style)
+description: >
+  Official upstream WebUI for OpenTalker/SadTalker — turn any single portrait photo and audio
+  clip into a lifelike talking head with stylized 3D head pose motion, blink synthesis, still
+  full-body mode, and crop/resize/full preprocessing — skipping fragile basicsr compilation
+  on Windows for zero-error installation.
+category: video
+icon: "🗣"
+tags:
+  - video
+  - talking-head
+  - lip-sync
+  - sadtalker
+  - portrait
+  - avatar
+homepage: https://sadtalker.github.io/
+repo_url: https://github.com/OpenTalker/SadTalker
+license: Apache-2.0
+requirements:
+  min_vram_gb: 4
+  recommended_vram_gb: 8
+  min_ram_gb: 10
+  disk_gb: 6
+  cpu_supported: true
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+    - git
+    - ffmpeg
+install:
+  strategy: python_git
+  python_version: "3.10"
+  git_repo: https://github.com/OpenTalker/SadTalker.git
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+    - torchaudio
+  requirements_files:
+    - requirements.txt
+  skip_packages:
+    - torch
+    - torchvision
+    - torchaudio
+    - basicsr
+    - gfpgan
+    - facexlib
+    - gradio
+  extra_packages:
+    - gradio>=3.50.2,<4.0
+    - safetensors>=0.4.5
+  patches:
+    - description: Bind SadTalker Gradio WebUI to LocalSpace host & port
+      kind: replace_text
+      target: app_sadtalker.py
+      pattern: "demo.launch()"
+      replacement: "demo.launch(server_name=__import__('os').environ.get('LOCALSPACE_HOST', '127.0.0.1'), server_port=int(__import__('os').environ.get('LOCALSPACE_PORT', '7945')))"
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, kornia, face_alignment, gradio; print('SadTalker ready · CUDA:', torch.cuda.is_available())"
+models:
+  - id: sadtalker-checkpoints
+    name: "SadTalker Safetensors Checkpoints (~1.5 GB)"
+    source: huggingface
+    repo_id: vinthony/SadTalker
+    allow_patterns: ["checkpoints/*"]
+    dest_subdir: "repo:."
+    size_gb: 1.5
+    min_vram_gb: 4
+    min_ram_gb: 8
+    default_for_tiers: ["cpu", "low", "medium", "high", "ultra"]
+    description: "Official SadTalker safetensors checkpoints."
+launch:
+  default_mode: webui
+  env:
+    LOCALSPACE_HOST: "{host}"
+    LOCALSPACE_PORT: "{port}"
+  tier_args:
+    cpu: []
+    low: []
+    medium: []
+    high: []
+    ultra: []
+  modes:
+    webui:
+      kind: webui
+      label: Launch SadTalker WebUI
+      description: Launch official SadTalker Talking Head Gradio WebUI.
+      command:
+        - "{python}"
+        - app_sadtalker.py
+      working_dir: repo
+      default_port: 7945
+      ready_pattern: Running on local URL|127\.0\.0\.1
+      health_path: /

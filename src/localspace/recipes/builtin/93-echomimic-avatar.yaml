@@ -1,0 +1,93 @@
+id: echomimic-avatar
+name: EchoMimic Audio Portrait
+tagline: Lifelike audio-driven diffusion portrait animation with editable facial landmarks
+description: >
+  Official upstream WebUI for Ant Group's EchoMimic (antgroup/echomimic). Drive expressive
+  portrait talking animations directly from voice audio, facial landmarks, or both — with
+  automatic ungated HuggingFace weight download and native host/port binding.
+category: video
+icon: "🎭"
+tags:
+  - video
+  - talking-head
+  - portrait
+  - echomimic
+  - avatar
+  - diffusion
+homepage: https://badtobest.github.io/echomimic.html
+repo_url: https://github.com/antgroup/echomimic
+license: Apache-2.0
+requirements:
+  min_vram_gb: 6
+  recommended_vram_gb: 8
+  min_ram_gb: 12
+  disk_gb: 10
+  cpu_supported: false
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+    - git
+    - ffmpeg
+install:
+  strategy: python_git
+  python_version: "3.10"
+  git_repo: https://github.com/antgroup/echomimic.git
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+    - torchaudio
+  requirements_files:
+    - requirements.txt
+  skip_packages:
+    - torch
+    - torchvision
+    - torchaudio
+  patches:
+    - description: Let LocalSpace open EchoMimic cleanly in its standalone desktop app window
+      kind: replace_text
+      target: webgui.py
+      pattern: "demo.launch(server_name=args.server_name, server_port=args.server_port, inbrowser=True)"
+      replacement: "demo.launch(server_name=args.server_name, server_port=args.server_port, inbrowser=False)"
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, diffusers, mediapipe, gradio; print('EchoMimic ready · CUDA:', torch.cuda.is_available())"
+models:
+  - id: echomimic-weights
+    name: "EchoMimic Pretrained Weights (~3.5 GB)"
+    source: huggingface
+    repo_id: BadToBest/EchoMimic
+    dest_subdir: "repo:pretrained_weights"
+    size_gb: 3.5
+    min_vram_gb: 6
+    min_ram_gb: 12
+    default_for_tiers: ["low", "medium", "high", "ultra"]
+    description: "Official ungated BadToBest/EchoMimic checkpoints."
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: []
+    low: []
+    medium: []
+    high: []
+    ultra: []
+  modes:
+    webui:
+      kind: webui
+      label: Launch EchoMimic WebUI
+      description: Launch official EchoMimic Audio-Driven Portrait Animation WebUI.
+      command:
+        - "{python}"
+        - webgui.py
+        - --server_name
+        - "{host}"
+        - --server_port
+        - "{port}"
+      working_dir: repo
+      default_port: 7947
+      ready_pattern: Running on local URL|127\.0\.0\.1
+      health_path: /

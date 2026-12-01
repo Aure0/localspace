@@ -1,6 +1,6 @@
-# ✦ Curated Local AI Spaces Catalog (90 Integrations)
+# ✦ Curated Local AI Spaces Catalog (105 Integrations)
 
-LocalSpace ships **90 ready-to-run open-source AI & ML Spaces** organized across **9 categories**, all curated for consumer hardware (CPU laptops & 4–24 GB NVIDIA GPUs, with explicit 8 GB VRAM + 32 GB RAM optimizations) with zero Docker, Node.js, or administrator requirements. In **v0.5.0**, **89 of 90 Spaces** launch a full standalone desktop Studio WebUI (**`webui`**) with drag-and-drop uploaders, full creator controls, unique default ports, and live runtime logs (while preserving `terminal` CLI mode where applicable).
+LocalSpace ships **105 ready-to-run open-source AI & ML Spaces** organized across **9 categories**, all curated for consumer hardware (CPU laptops & 4–24 GB NVIDIA GPUs, with explicit 8 GB VRAM + 32 GB RAM optimizations) with zero Docker, Node.js, or administrator requirements. In **v0.6.0**, **104 of 105 Spaces** launch a full standalone desktop Studio WebUI (**`webui`**) with drag-and-drop uploaders, full creator controls, 100% unique default ports, and live runtime logs (while preserving `terminal` CLI mode where applicable).
 
 > Browse interactively in the 3-pane TUI (`localspace`) or by category in the CLI (`localspace list --grouped`). Every Space supports full [Per-Space Settings & Launch Profiles](settings.md) and 1-click YAML forking (`localspace recipes fork <id>`).
 
@@ -11,10 +11,10 @@ LocalSpace ships **90 ready-to-run open-source AI & ML Spaces** organized across
 | 💬 **[LLMs & Chat](#llm)** (`llm`) | 6 | Aider AI Coder, HF Transformers Studio, KoboldCpp, llama.cpp Studio, Open WebUI |
 | 🎨 **[Image Gen](#image)** (`image`) | 15 | ComfyUI, ControlNet Multi-Mode Studio, Diffusers Turbo Studio, FLUX.1 Schnell 8GB Studio, Fooocus SDXL |
 | 👁 **[Vision & Edit](#vision)** (`vision`) | 15 | Apple Depth Pro Metric Depth, CLIP Interrogator, DDColor Photo Colorizer, Depth Anything V2, Face Restore Studio (GFPGAN) |
-| 🎬 **[Video & Motion](#video)** (`video`) | 6 | FramePack Video Studio, LivePortrait, LTX-Video Studio, MatAnyone Video Matting, RIFE Frame Interpolation |
+| 🎬 **[Video & Motion](#video)** (`video`) | 14 | AnimateDiff-Lightning Studio, EchoMimic Audio Portrait, FramePack Video Studio, LivePortrait, LTX-Video Studio |
 | 🎙 **[Speech & Voice](#speech)** (`speech`) | 14 | Applio RVC Voice Conversion, Chatterbox Expressive TTS, Dia 1.6B Dialogue TTS, F5-TTS Voice Cloning, Faster-Whisper |
 | 🎵 **[Audio & Music](#audio)** (`audio`) | 14 | ACE-Step 1.5 Music, AudioLDM 2 Text-to-SFX & Music, AudioSR 48kHz Super-Resolution, Bark Generative Audio, DeepFilterNet3 Denoiser |
-| 🧊 **[3D Generation](#3d)** (`3d`) | 5 | DUSt3R 3D Reconstruction, Hunyuan3D-2 Studio, Microsoft TRELLIS 3D, Stable Fast 3D (SF3D), TripoSR 3D |
+| 🧊 **[3D Generation](#3d)** (`3d`) | 12 | 3D Asset Inspector & Remesher, DSINE Surface Normals Studio, DUSt3R 3D Reconstruction, Hunyuan3D-2 Studio, Microsoft TRELLIS 3D |
 | 📄 **[Docs & OCR](#ocr)** (`ocr`) | 10 | EasyOCR 80+ Language Studio, IBM Docling, IBM SmolDocling-256M OCR, Marker PDF to Markdown, Microsoft MarkItDown |
 | 🤖 **[Agents & RAG](#agents)** (`agents`) | 5 | Browser-Use AI Agent, HuggingFace SmolAgents, Kotaemon Document RAG, Local Deep Research, Open Interpreter |
 
@@ -75,15 +75,23 @@ LocalSpace ships **90 ready-to-run open-source AI & ML Spaces** organized across
 | 🎯 **[Ultralytics YOLO11 Vision](https://docs.ultralytics.com)** | `yolo-vision` | `python_pkg` (Py 3.11) | 0 GB / 2 GB | ⚡ Fast | `7874` | **`webui`**, `terminal` | Real-time object detection, instance segmentation & human pose estimation |
 
 <a id="video"></a>
-## 🎬 Video & Motion (6)
+## 🎬 Video & Motion (14)
 
 | Space | ID | Strategy | Min / Rec VRAM | CPU | Default Port | Launch Modes | Description |
 |---|---|---|---|---|---:|---|---|
+| 🎬 **[AnimateDiff-Lightning Studio](https://huggingface.co/ByteDance/AnimateDiff-Lightning)** | `animatediff-studio` | `python_pkg` (Py 3.11) | 6 GB / 8 GB | GPU Only | `7952` | **`webui`** | 4-step text-to-video + 6 cinematic Camera MotionLoRAs (Zoom, Pan, Tilt) for 8 GB GPUs |
+| 🎭 **[EchoMimic Audio Portrait](https://badtobest.github.io/echomimic.html)** | `echomimic-avatar` | `python_git` (Py 3.10) | 6 GB / 8 GB | GPU Only | `7947` | **`webui`** | Lifelike audio-driven diffusion portrait animation with editable facial landmarks |
 | 🎞 **[FramePack Video Studio](https://lllyasviel.github.io/frame_pack_gitpage)** | `framepack` | `python_git` (Py 3.10) | 6 GB / 8 GB | GPU Only | `7899` | **`webui`**, `webui_f1` | Animate single images into 60-second videos on just 6GB VRAM (by lllyasviel) |
 | 🎬 **[LivePortrait](https://liveportrait.github.io/)** | `liveportrait` | `python_git` (Py 3.10) | 4 GB / 8 GB | ✓ Supported | `8890` | **`webui`**, `terminal` | Bring any portrait photo to life with expressive facial animation |
 | ⚡ **[LTX-Video Studio](https://github.com/Lightricks/LTX-Video)** | `ltx-video` | `python_git` (Py 3.11) | 8 GB / 12 GB | GPU Only | `7892` | **`webui`**, `terminal` | Lightricks' fast DiT text-to-video & image-to-video generator |
 | 🎭 **[MatAnyone Video Matting](https://pq-yang.github.io/projects/MatAnyone)** | `matanyone` | `python_git` (Py 3.11) | 4 GB / 8 GB | ✓ Supported | `7900` | **`webui`** | Precision AI video background removal & alpha-matte extraction with strand-level hair detail |
+| 🎯 **[Meta CoTracker3 Motion Tracker](https://cotracker3.github.io/)** | `cotracker3-motion` | `python_git` (Py 3.11) | 4 GB / 8 GB | ✓ Supported | `7949` | **`webui`** | Track dense point grids across occlusions in any video + CSV trajectory & trail MP4 export |
+| 👄 **[MuseTalk Real-Time Lip-Sync](https://github.com/TMElyralab/MuseTalk)** | `musetalk-lipsync` | `python_git` (Py 3.10) | 6 GB / 8 GB | GPU Only | `7946` | **`webui`** | Re-sync any talking video to dubbed or translated audio in real time (~8 GB VRAM) |
+| 🌊 **[RAFT Optical Flow VFX (VoC)](https://pytorch.org/vision/main/models/raft.html)** | `raft-optical-flow` | `python_pkg` (Py 3.11) | 2 GB / 6 GB | ✓ Supported | `7950` | **`webui`** | Classic Visions of Chaos dense optical flow color-wheel, heatmaps & motion vectors |
+| ✨ **[Real-ESRGAN Video Upscaler (VoC)](https://github.com/xinntao/Real-ESRGAN)** | `video-upscale-studio` | `python_pkg` (Py 3.11) | 2 GB / 6 GB | ✓ Supported | `7951` | **`webui`** | Frame-by-frame 2x/4x AI video super-resolution with tiling & lossless audio passthrough |
 | ⏩ **[RIFE Frame Interpolation](https://github.com/hzwer/ECCV2022-RIFE)** | `rife-interpolate` | `python_git` (Py 3.11) | 2 GB / 4 GB | ✓ Supported | `7893` | **`webui`**, `terminal` | Real-time AI optical-flow frame-rate upscaling (24/30fps -> 60/120fps slow-mo) |
+| 🗣 **[SadTalker Talking Photo](https://sadtalker.github.io/)** | `sadtalker-studio` | `python_git` (Py 3.10) | 4 GB / 8 GB | ✓ Supported | `7945` | **`webui`** | Single portrait photo + audio -> expressive 3D-motion talking head (still mode & pose style) |
+| 🗻 **[Video Depth Anything Studio](https://videodepthanything.github.io/)** | `video-depth-anything` | `python_git` (Py 3.11) | 4 GB / 8 GB | ✓ Supported | `7948` | **`webui`** | Temporally consistent, flicker-free depth videos for Blender, Nuke & After Effects VFX |
 | 🎥 **[Wan2.1 GP (Low-VRAM Video)](https://github.com/deepbeepmeep/WanGP)** | `wangp` | `python_git` (Py 3.10) | 6 GB / 12 GB | GPU Only | `7898` | **`webui`** | Generate Wan 2.1, HunyuanVideo & LTX-Video clips on 6–12GB consumer GPUs |
 
 <a id="speech"></a>
@@ -127,15 +135,22 @@ LocalSpace ships **90 ready-to-run open-source AI & ML Spaces** organized across
 | 🪄 **[VoiceFixer Speech Restoration](https://github.com/haoheliu/voicefixer)** | `voicefixer-restore` | `python_pkg` (Py 3.11) | 0 GB / 4 GB | ⚡ Fast | `7943` | **`webui`** | Repair clipped, noisy, reverberant & historical speech recordings to 44.1 kHz studio audio |
 
 <a id="3d"></a>
-## 🧊 3D Generation (5)
+## 🧊 3D Generation (12)
 
 | Space | ID | Strategy | Min / Rec VRAM | CPU | Default Port | Launch Modes | Description |
 |---|---|---|---|---|---:|---|---|
+| 🔧 **[3D Asset Inspector & Remesher](https://pymeshlab.readthedocs.io/)** | `mesh-optimizer-3d` | `python_pkg` (Py 3.11) | 0 GB / 0 GB | ⚡ Fast | `7959` | **`webui`** | Inspect, repair holes, decimate, smooth, unit-scale & convert GLB/OBJ/STL/PLY (CPU) |
+| ◈ **[DSINE Surface Normals Studio](https://github.com/baegwangbin/DSINE)** | `dsine-normals-3d` | `python_git` (Py 3.11) | 0 GB / 2 GB | ⚡ Fast | `7956` | **`webui`** | CVPR 2024 ultra-sharp surface normal estimation for 3D assets, relighting & ControlNet |
 | 📐 **[DUSt3R 3D Reconstruction](https://dust3r.europe.naverlabs.com)** | `dust3r` | `python_git` (Py 3.11) | 4 GB / 8 GB | ✓ Supported | `7905` | **`webui`** | Turn 2+ ordinary photos into dense 3D point clouds, meshes & camera poses |
 | 🗿 **[Hunyuan3D-2 Studio](https://3d.hunyuan.tencent.com)** | `hunyuan3d-2` | `python_git` (Py 3.11) | 6 GB / 12 GB | GPU Only | `7903` | **`webui`** | Tencent's flagship high-resolution textured 3D asset generator from a single image |
 | 💠 **[Microsoft TRELLIS 3D](https://trellis3d.github.io)** | `trellis-3d` | `python_git` (Py 3.11) | 12 GB / 16 GB | GPU Only | `7904` | **`webui`** | Structured 3D latents turning single images into GLB meshes & 3D Gaussian Splats |
+| 🌌 **[Nerfstudio & Splatfacto 3DGS](https://docs.nerf.studio/)** | `nerfstudio-splat` | `python_pkg` (Py 3.11) | 6 GB / 8 GB | GPU Only | `7957` | **`webui`** | Local NeRF & 3D Gaussian Splatting training, .ply export & live interactive 3D viewer |
+| 💠 **[OpenAI Shap-E Text & Image-to-3D](https://github.com/openai/shap-e)** | `shap-e-3d` | `python_pkg` (Py 3.11) | 4 GB / 6 GB | ✓ Supported | `7954` | **`webui`** | Fast Text-to-3D & Image-to-3D vertex-colored meshes (.glb / .ply) + 360° GIF in ~4 GB VRAM |
+| 🗻 **[Photo-to-3D Point Cloud & Mesh](https://github.com/mikedh/trimesh)** | `depth-to-3d-scene` | `python_pkg` (Py 3.11) | 0 GB / 2 GB | ⚡ Fast | `7958` | **`webui`** | Turn any single photograph into an interactive textured 3D .GLB mesh & .PLY point cloud |
 | 🚀 **[Stable Fast 3D (SF3D)](https://stablefast3d.github.io)** | `stable-fast-3d` | `python_git` (Py 3.11) | 6 GB / 8 GB | GPU Only | `7879` | **`webui`**, `terminal` | Stability AI's sub-second single-image to UV-unwrapped PBR 3D mesh generator |
+| 🧊 **[TripoSG High-Fidelity 3D](https://yg256li.github.io/TripoSG-Page/)** | `triposg-3d` | `python_git` (Py 3.11) | 6 GB / 8 GB | GPU Only | `7953` | **`webui`** | VAST-AI rectified-flow single-image 3D mesh generator (.glb / .obj) with interactive 3D viewer |
 | 🧊 **[TripoSR 3D](https://github.com/VAST-AI-Research/TripoSR)** | `triposr` | `python_git` (Py 3.11) | 6 GB / 8 GB | ✓ Supported | `7864` | **`webui`**, `terminal` | Generate a textured 3D mesh (.glb / .obj) from a single photo in seconds |
+| 🔄 **[Zero123++ 6-View Turntable](https://github.com/SUDO-AI-3D/zero123plus)** | `zero123plus-multiview` | `python_pkg` (Py 3.11) | 4 GB / 6 GB | ✓ Supported | `7955` | **`webui`** | Consistent 6-angle 3D turnaround sheet & split views from a single object image (8 GB ready) |
 
 <a id="ocr"></a>
 ## 📄 Docs & OCR (10)

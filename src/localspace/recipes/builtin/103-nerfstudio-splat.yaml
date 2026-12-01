@@ -1,0 +1,79 @@
+id: nerfstudio-splat
+name: Nerfstudio & Splatfacto 3DGS
+tagline: Local NeRF & 3D Gaussian Splatting training, .ply export & live interactive 3D viewer
+description: >
+  Industry-standard Nerfstudio & Splatfacto 3D Gaussian Splatting wrapped in a guided LocalSpace
+  Studio Dashboard. Train splatfacto, nerfacto, or neus-facto scenes from COLMAP datasets,
+  stream live iteration logs, export .ply Gaussian Splats & Poisson meshes, and launch the
+  real-time interactive 3D browser viewer with one click.
+category: 3d
+icon: "🌌"
+tags:
+  - 3d
+  - nerfstudio
+  - gaussian-splatting
+  - 3dgs
+  - nerf
+  - photogrammetry
+homepage: https://docs.nerf.studio/
+repo_url: https://github.com/nerfstudio-project/nerfstudio
+license: Apache-2.0
+requirements:
+  min_vram_gb: 6
+  recommended_vram_gb: 8
+  min_ram_gb: 16
+  disk_gb: 8
+  cpu_supported: false
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+    - ffmpeg
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+  extra_packages:
+    - nerfstudio>=1.1.5
+    - gradio>=4.44.0
+  bundled_runner: studio_3d_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, nerfstudio, gradio; print('Nerfstudio & Splatfacto ready · CUDA:', torch.cuda.is_available())"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch Nerfstudio & Splatfacto 3DGS Training, Export & Viewer Studio.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - nerfstudio
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7957
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

@@ -1,0 +1,89 @@
+id: musetalk-lipsync
+name: MuseTalk Real-Time Lip-Sync
+tagline: Re-sync any talking video to dubbed or translated audio in real time (~8 GB VRAM)
+description: >
+  Official upstream WebUI for Tencent Music Entertainment's MuseTalk (TMElyralab/MuseTalk).
+  Dub or re-sync any human speaking video to new audio with high-fidelity latent-space lip
+  inpainting, automatic Windows asyncio policy handling, and stripped unneeded TensorFlow bloat.
+category: video
+icon: "👄"
+tags:
+  - video
+  - lip-sync
+  - dubbing
+  - musetalk
+  - talking-head
+  - real-time
+homepage: https://github.com/TMElyralab/MuseTalk
+repo_url: https://github.com/TMElyralab/MuseTalk
+license: MIT
+requirements:
+  min_vram_gb: 6
+  recommended_vram_gb: 8
+  min_ram_gb: 12
+  disk_gb: 8
+  cpu_supported: false
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+    - git
+    - ffmpeg
+install:
+  strategy: python_git
+  python_version: "3.10"
+  git_repo: https://github.com/TMElyralab/MuseTalk.git
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+    - torchaudio
+  requirements_files:
+    - requirements.txt
+  skip_packages:
+    - torch
+    - torchvision
+    - torchaudio
+    - tensorflow
+    - tensorboard
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, diffusers, transformers, gradio; print('MuseTalk ready · CUDA:', torch.cuda.is_available())"
+models:
+  - id: musetalk-weights
+    name: "MuseTalk Pretrained Models (~2.2 GB)"
+    source: huggingface
+    repo_id: TMElyralab/MuseTalk
+    dest_subdir: "repo:models"
+    size_gb: 2.2
+    min_vram_gb: 6
+    min_ram_gb: 12
+    default_for_tiers: ["low", "medium", "high", "ultra"]
+    description: "Official ungated TMElyralab/MuseTalk weights."
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: []
+    low: []
+    medium: []
+    high: []
+    ultra: []
+  modes:
+    webui:
+      kind: webui
+      label: Launch MuseTalk WebUI
+      description: Launch official MuseTalk Real-Time Lip-Sync Gradio WebUI.
+      command:
+        - "{python}"
+        - app.py
+        - --ip
+        - "{host}"
+        - --port
+        - "{port}"
+      working_dir: repo
+      default_port: 7946
+      ready_pattern: Running on local URL|127\.0\.0\.1
+      health_path: /

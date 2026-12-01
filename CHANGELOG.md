@@ -5,6 +5,27 @@ All notable changes to **LocalSpace** are documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/) and updates its
 documentation in [`docs/`](docs/README.md) alongside every feature, recipe, or CLI change.
 
+## [0.6.0] - 2026-12-01
+
+### Added (Expansion Wave 3: 90 → **105 Curated Local AI Spaces**)
+- **🎬 Video, Talking Heads, Lip-Sync & VFX (+8 → 14 total)** (`video_vfx_runner.py` + official WebUIs):
+  - `sadtalker-studio` (**SadTalker Talking Photo**): Official `OpenTalker/SadTalker` WebUI with declarative host/port patch, automatic safetensors checkpoint download, and zero Windows `basicsr` compile traps.
+  - `musetalk-lipsync` (**MuseTalk Real-Time Lip-Sync**): Official `TMElyralab/MuseTalk` real-time dubbing/lip-sync WebUI with native host/port flags and stripped TensorFlow bloat.
+  - `echomimic-avatar` (**EchoMimic Audio Portrait**): Official `antgroup/echomimic` audio & landmark-driven portrait animation WebUI with automatic weights download.
+  - `video-depth-anything` (**Video Depth Anything Studio**): Official `DepthAnything/Video-Depth-Anything` temporal depth WebUI using its built-in OpenCV fallback (skipping `decord`/`xformers` for clean Windows installs).
+  - `cotracker3-motion` (**Meta CoTracker3 Motion Tracker**): Offline & Online dense N×N grid tracking across occlusions with VFX trail MP4 overlay & 2D trajectory `.csv` export.
+  - `raft-optical-flow` (**RAFT Optical Flow VFX — VoC Classic**): Native TorchVision RAFT Large & Small optical flow color-wheels, Side-by-Side VFX plates, heatmaps & vector quiver overlays.
+  - `video-upscale-studio` (**Real-ESRGAN Video Upscaler — VoC Classic**): Frame-by-frame Spandrel FP16 tiled 2x/4x upscaling across 4 official models with lossless FFmpeg audio passthrough.
+  - `animatediff-studio` (**AnimateDiff-Lightning Studio**): ByteDance 2/4/8-step AnimateDiff-Lightning + 6 official Camera MotionLoRAs (Zoom In/Out, Pan Left/Right, Tilt Up/Down) tuned for 8 GB VRAM.
+- **🧊 3D, Multi-View, Gaussian Splatting & Mesh Processing (+7 → 12 total)** (`studio_3d_runner.py`):
+  - `triposg-3d` (**TripoSG High-Fidelity 3D**): Rectified-flow single-image 3D mesh synthesis (`VAST-AI/TripoSG`) with declarative lazy `diso` patch (zero `nvcc` required on Windows), BRIA RMBG, PyMeshLab face reduction & interactive 3D viewer.
+  - `shap-e-3d` (**OpenAI Shap-E Text & Image-to-3D**): Clean pure-PyTorch replacement for `nvdiffrast`-blocked `InstantMesh` — Text-to-3D AND Image-to-3D vertex-colored `.glb`/`.ply` meshes + 360° GIFs in ~4 GB VRAM.
+  - `zero123plus-multiview` (**Zero123++ 6-View Turntable**): Consistent 6-angle 3D turnaround sheet + auto-sliced individual PNG gallery & `.zip` export in FP16.
+  - `dsine-normals-3d` (**DSINE Surface Normals Studio**): CVPR 2024 razor-sharp surface normal estimation with camera FOV control & Before/After slider.
+  - `nerfstudio-splat` (**Nerfstudio & Splatfacto 3DGS**): Guided training (`splatfacto` / `nerfacto` / `neus-facto`), `.ply`/mesh export & 1-click live interactive 3D viewer dashboard.
+  - `depth-to-3d-scene` (**Photo-to-3D Point Cloud & Mesh**): Lift any single photo into an interactive vertex-colored `.glb` relief mesh & `.ply` point cloud with flying-edge pruning (GPU & CPU fast).
+  - `mesh-optimizer-3d` (**3D Asset Inspector & Remesher**): Instant 100% CPU Trimesh + PyMeshLab studio for topology inspection, hole closing, Quadric Edge Collapse decimation, Taubin smoothing, unit normalization & GLB/OBJ/STL/PLY conversion.
+
 ## [0.5.0] - 2026-12-01
 
 ### Added (Expansion Wave 2: 75 → **90 Curated Local AI Spaces**)

@@ -1,0 +1,102 @@
+id: triposg-3d
+name: TripoSG High-Fidelity 3D
+tagline: VAST-AI rectified-flow single-image 3D mesh generator (.glb / .obj) with interactive 3D viewer
+description: >
+  VAST-AI Research's next-generation rectified-flow 3D shape foundation model (VAST-AI/TripoSG).
+  Automatically patches out optional diso CUDA compilation so marching-cubes mesh extraction
+  installs with zero errors on Windows & Linux, includes BRIA RMBG background removal, optional
+  PyMeshLab polygon reduction, and an interactive browser 3D viewer.
+category: 3d
+icon: "🧊"
+tags:
+  - 3d
+  - image-to-3d
+  - triposg
+  - glb
+  - mesh
+  - rectified-flow
+homepage: https://yg256li.github.io/TripoSG-Page/
+repo_url: https://github.com/VAST-AI-Research/TripoSG
+license: MIT
+requirements:
+  min_vram_gb: 6
+  recommended_vram_gb: 8
+  min_ram_gb: 14
+  disk_gb: 8
+  cpu_supported: false
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+    - git
+install:
+  strategy: python_git
+  python_version: "3.11"
+  git_repo: https://github.com/VAST-AI-Research/TripoSG.git
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+  extra_packages:
+    - diffusers>=0.32.0
+    - transformers>=4.46.0
+    - accelerate>=1.0.0
+    - einops>=0.8.0
+    - huggingface-hub>=0.26.0
+    - opencv-python-headless>=4.10.0
+    - trimesh>=4.5.0
+    - omegaconf>=2.3.0
+    - scikit-image>=0.24.0
+    - peft>=0.13.0
+    - jaxtyping>=0.2.34
+    - typeguard>=4.3.0
+    - pymeshlab>=2023.12
+    - gradio>=4.44.0
+  patches:
+    - description: Make optional CUDA diso import lazy so Windows & Linux install cleanly without nvcc
+      kind: replace_text
+      target: triposg/inference_utils.py
+      pattern: "from diso import DiffDMC"
+      replacement: "try:\n    from diso import DiffDMC\nexcept ImportError:\n    DiffDMC = None"
+  bundled_runner: studio_3d_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import sys, torch, trimesh, gradio; sys.path.insert(0, '{repo}'); from triposg.pipelines.pipeline_triposg import TripoSGPipeline; print('TripoSG 3D Studio ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch TripoSG High-Fidelity Single-Image 3D Studio with interactive 3D viewer.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - triposg
+        - --webui
+        - --repo-dir
+        - "{repo}"
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --models-dir
+        - "{models_dir}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7953
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

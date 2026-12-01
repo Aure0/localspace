@@ -1,0 +1,78 @@
+id: mesh-optimizer-3d
+name: 3D Asset Inspector & Remesher
+tagline: Inspect, repair holes, decimate, smooth, unit-scale & convert GLB/OBJ/STL/PLY (CPU)
+description: >
+  Zero-GPU 3D asset post-processing studio powered by Trimesh & PyMeshLab — the ideal companion
+  to TripoSR, Hunyuan3D-2, TripoSG, TRELLIS, and Shap-E! Upload any 3D model to inspect topology,
+  close open holes, simplify polygons via Quadric Edge Collapse, apply Taubin smoothing, normalize
+  scale/center, preview interactively in 3D, and export to .glb, .obj, .stl, or .ply.
+category: 3d
+icon: "🔧"
+tags:
+  - 3d
+  - mesh
+  - remesh
+  - decimate
+  - glb
+  - stl
+  - pymeshlab
+  - cpu-fast
+homepage: https://pymeshlab.readthedocs.io/
+repo_url: https://github.com/cnr-isti-vclab/PyMeshLab
+license: MIT
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 0
+  min_ram_gb: 2
+  disk_gb: 0.5
+  cpu_supported: true
+  cpu_fast: true
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: false
+  extra_packages:
+    - trimesh>=4.5.0
+    - pymeshlab>=2023.12
+    - numpy>=1.26.0
+    - gradio>=4.44.0
+  bundled_runner: studio_3d_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import trimesh, pymeshlab, gradio; print('3D Asset Inspector & Remesher ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: []
+    low: []
+    medium: []
+    high: []
+    ultra: []
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch 3D Asset Inspector, Repair, Quadric Decimator & Converter Studio.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - mesh_optimizer
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+      working_dir: space
+      default_port: 7959
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

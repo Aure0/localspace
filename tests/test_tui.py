@@ -30,9 +30,9 @@ async def test_tui_3pane_catalog_categories_favorites_settings_and_tabs(
     async with app.run_test(size=(140, 40)) as pilot:
         await _settle(pilot, app)
 
-        # All 90 curated Spaces appear in the catalog ListView
+        # All 105 curated Spaces appear in the catalog ListView
         lv = app.query_one("#space-list", ListView)
-        assert len(lv.children) == 90
+        assert len(lv.children) == 105
 
         # Category Rail lists 3 special filters + 9 categories = 12 rows
         rail = app.query_one("#category-rail", CategoryRail)
@@ -51,7 +51,7 @@ async def test_tui_3pane_catalog_categories_favorites_settings_and_tabs(
         # Back to All Spaces (index 0)
         rail.index = 0
         await _settle(pilot, app)
-        assert len(lv.children) == 90
+        assert len(lv.children) == 105
 
         # Toggle Favorite via 'f' shortcut and verify Favorites rail filter shows 1 Space
         await pilot.press("f")
@@ -66,10 +66,10 @@ async def test_tui_3pane_catalog_categories_favorites_settings_and_tabs(
         fit_sel = app.query_one("#fit-filter", Select)
         fit_sel.value = "cpu_friendly"
         await _settle(pilot, app)
-        assert 20 <= len(lv.children) < 90
+        assert 25 <= len(lv.children) < 105
         fit_sel.value = "all"
         await _settle(pilot, app)
-        assert len(lv.children) == 90
+        assert len(lv.children) == 105
 
         # Open Per-Space Settings Modal via 's', set custom port + extra args + save profile
         await pilot.press("s")
