@@ -395,8 +395,12 @@ class SpaceDetailPanel(VerticalScroll):
         elif bid == "btn-reinstall":
             self.post_message(self.InstallRequested(sid, force_cpu=False, reinstall=True))
         elif bid == "btn-uninstall":
+            event.button.label = "⏳ Removing…"
+            event.button.disabled = True
             self.post_message(self.UninstallRequested(sid))
         elif bid == "btn-stop":
+            event.button.label = "⏳ Stopping…"
+            event.button.disabled = True
             self.post_message(self.StopRequested(sid))
         elif bid == "btn-favorite":
             self.post_message(self.FavoriteToggled(sid))
@@ -406,6 +410,10 @@ class SpaceDetailPanel(VerticalScroll):
             self.post_message(self.ForkRecipeRequested(sid))
         elif bname.startswith("launch:"):
             mode_key = bname.split(":", 1)[1]
+            mode = self._recipe.launch.modes.get(mode_key)
+            if mode and mode.kind == "webui":
+                event.button.label = "⏳ Launching…"
+                event.button.disabled = True
             self.post_message(self.LaunchRequested(sid, mode_key))
         elif bname.startswith("dlmodel:"):
             model_id = bname.split(":", 1)[1]

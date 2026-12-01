@@ -9,6 +9,7 @@ from textual import work
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
+from textual.css.query import NoMatches
 from textual.timer import Timer
 from textual.widgets import (
     Footer,
@@ -42,6 +43,7 @@ from localspace.system.probe import SystemProfile, probe_system
 from localspace.system.telemetry import TelemetryHistory, reset_telemetry_cache, sample_telemetry
 from localspace.system.toolchain import ensure_ffmpeg, ensure_uv
 from localspace.tui.screens import (
+    ActionProgressModal,
     ChatModal,
     HelpModal,
     InstallModal,
@@ -235,9 +237,20 @@ class LocalSpaceApp(App[None]):
     def _on_process_log(self, space_id: str, line: str) -> None:
         if not self.is_mounted:
             return
-        running_view = self.query_one(RunningView)
+        try:
+            running_view = self.query_one(RunningView)
+        except NoMatches:
+            return
         running_view.append_log(space_id, line)
-        if line.startswith("[LocalSpace]"):
+        if line.startswith(
+            (
+                "[LocalSpace] Ready",
+                "[LocalSpace] Stopped",
+                "[LocalSpace] Process exited",
+                "[LocalSpace] ✖",
+                "[LocalSpace] Launch canceled",
+            )
+        ):
             running_view.refresh_processes()
             self._populate_space_list(preserve_selection=True)
 
@@ -250,12 +263,15 @@ class LocalSpaceApp(App[None]):
     def _apply_telemetry(self) -> None:
         if not self.is_mounted:
             return
-        self.query_one(TopBar).update_telemetry(
-            self._telemetry.latest,
-            self._supervisor.active_count(),
-            self.theme,
-        )
-        self.query_one(HardwareView).update_telemetry(self._telemetry)
+        try:
+            self.query_one(TopBar).update_telemetry(
+                self._telemetry.latest,
+                self._supervisor.active_count(),
+                self.theme,
+            )
+            self.query_one(HardwareView).update_telemetry(self._telemetry)
+        except NoMatches:
+            pass
 
     def _category_counts(self) -> dict[str, int]:
         counts: dict[str, int] = {
@@ -692,6 +708,18 @@ class LocalSpaceApp(App[None]):
     ) -> None:
         mode = rec.launch.modes[mode_key]
         eff = self._config.get_space_settings(rec.id).resolve()
+        host = eff.host or self._config.default_host
+
+        # Immediately register placeholder & open Running console so the user sees live feedback at t=0
+        self._supervisor.prepare_placeholder(rec, mode_key, host=host, port=eff.port or mode.default_port)
+        self.notify(
+            f"Starting {rec.name} — streaming startup & download logs in Running tab...",
+            title="Launching Space",
+            timeout=3.5,
+        )
+        self.action_switch_tab("tab-running")
+        self.query_one(RunningView).refresh_processes(select_space_id=rec.id)
+
         model_path: Path | None = None
         if any("{model_path}" in tok for tok in mode.command) and rec.models:
             chosen = select_model_for_space(rec, compat, preferred_model_id=eff.default_model_id)
@@ -699,25 +727,39 @@ class LocalSpaceApp(App[None]):
                 model_path = get_expected_model_path(rec.id, chosen)
                 if not is_model_downloaded(rec.id, chosen):
                     if not self._config.auto_download_default_model:
-                        self.notify(
-                            f"Model '{chosen.name}' is not downloaded (auto-download disabled in Settings).",
-                            severity="warning",
-                        )
+                        msg = f"Model '{chosen.name}' is not downloaded (auto-download disabled in Settings)."
+                        self._supervisor.log(rec.id, f"[LocalSpace] ! {msg}")
+                        if rec.id in self._supervisor.processes:
+                            self._supervisor.processes[rec.id].status = "stopped"
+                        self.notify(msg, severity="warning")
+                        self.refresh_all_views()
                         return
+                    self._supervisor.log(
+                        rec.id,
+                        f"[LocalSpace] Downloading required model {chosen.name} ({chosen.size_gb:.2f} GB)...",
+                    )
                     self.notify(
-                        f"Downloading model {chosen.name} ({chosen.size_gb:.1f} GB)...",
+                        f"Downloading {chosen.name} ({chosen.size_gb:.2f} GB) — live progress in Running log...",
                         title=rec.name,
                     )
                     try:
+                        def _dl_log(line: str) -> None:
+                            self.call_from_thread(self._supervisor.log, rec.id, f"  {line}")
+
                         model_path = await asyncio.to_thread(
                             download_model,
                             rec,
                             chosen,
                             None,
                             self._config.huggingface_token,
+                            _dl_log,
                         )
                     except Exception as exc:
+                        self._supervisor.log(rec.id, f"[LocalSpace] ✖ Model download failed: {exc}")
+                        if rec.id in self._supervisor.processes:
+                            self._supervisor.processes[rec.id].status = "error"
                         self.notify(f"Model download failed: {exc}", severity="error")
+                        self.refresh_all_views()
                         return
 
         try:
@@ -725,78 +767,151 @@ class LocalSpaceApp(App[None]):
                 recipe=rec,
                 mode_key=mode_key,
                 compat=compat,
-                host=eff.host or self._config.default_host,
+                host=host,
                 preferred_port=eff.port,
                 model_path=model_path,
             )
-            self.notify(
-                f"Launching {rec.name} on {mp.url or 'local process'}...",
-                title="Space Started",
-            )
-            self.action_switch_tab("tab-running")
             self.query_one(RunningView).refresh_processes(select_space_id=rec.id)
             self._populate_space_list(preserve_selection=True)
+            if mp.status != "stopped":
+                self.notify(
+                    f"{rec.name} server starting on {mp.url or 'local process'} — Studio window will open when ready.",
+                    title="Space Starting",
+                    timeout=3.5,
+                )
         except Exception as exc:
+            self._supervisor.log(rec.id, f"[LocalSpace] ✖ Failed to launch {rec.name}: {exc}")
+            if rec.id in self._supervisor.processes:
+                self._supervisor.processes[rec.id].status = "error"
             self.notify(f"Failed to launch {rec.name}: {exc}", severity="error")
+            self.refresh_all_views()
+
+    async def _stop_space_safe(self, space_id: str) -> None:
+        rec = self._recipes.get(space_id)
+        name = rec.name if rec else space_id
+        self.notify(f"Stopping {name} (LocalSpace remains running)...", title="Stopping Space", timeout=2.5)
+        try:
+            await self._supervisor.stop(space_id)
+            self.notify(f"✓ Stopped {name}", title="Space Stopped", timeout=3.0)
+        except Exception as exc:
+            self.notify(f"Error while stopping {name}: {exc}", severity="error")
+        finally:
+            self.refresh_all_views()
 
     async def on_space_detail_panel_stop_requested(
         self, msg: SpaceDetailPanel.StopRequested
     ) -> None:
-        await self._supervisor.stop(msg.space_id)
-        self.notify(f"Stopped {msg.space_id}")
-        self.refresh_all_views()
+        await self._stop_space_safe(msg.space_id)
 
     async def on_space_detail_panel_uninstall_requested(
         self, msg: SpaceDetailPanel.UninstallRequested
     ) -> None:
-        if self._supervisor.is_running(msg.space_id):
-            await self._supervisor.stop(msg.space_id)
-        await asyncio.to_thread(uninstall_space, msg.space_id)
-        self.notify(f"Uninstalled {msg.space_id}", title="LocalSpace")
-        self.refresh_all_views()
+        space_id = msg.space_id
+        rec = self._recipes.get(space_id)
+        name = rec.name if rec else space_id
+
+        if self._supervisor.is_running(space_id):
+            self.notify(f"Stopping running {name} before removal...", title="Remove Space", timeout=2.0)
+            await self._supervisor.stop(space_id)
+
+        def _do_uninstall(on_log, on_prog) -> int:
+            return uninstall_space(space_id, log_cb=on_log, progress_cb=on_prog)
+
+        def _after_uninstall(result: tuple[bool, object] | None) -> None:
+            self.refresh_all_views()
+            if result and result[0]:
+                freed = int(result[1]) if isinstance(result[1], int) else 0
+                mb = freed / (1024**2)
+                size_note = f" ({mb / 1024:.2f} GB freed)" if mb >= 1024 else f" ({mb:.1f} MB freed)"
+                self.notify(f"✓ Removed {name}{size_note}", title="Space Removed", timeout=4.0)
+
+        self.push_screen(
+            ActionProgressModal(
+                title=f"✕ Removing {name}",
+                initial_status=f"Preparing to remove {name} isolated environment...",
+                worker_fn=_do_uninstall,
+                subtitle_prefix="Removing",
+                success_prefix=f"Removed {name}",
+                auto_close_sec=2,
+            ),
+            callback=_after_uninstall,
+        )
 
     # ── Running View Handlers ─────────────────────────────────────────────────
 
     async def on_running_view_stop_process_requested(
         self, msg: RunningView.StopProcessRequested
     ) -> None:
-        await self._supervisor.stop(msg.space_id)
-        self.notify(f"Stopped {msg.space_id}")
-        self.refresh_all_views()
+        await self._stop_space_safe(msg.space_id)
 
     async def on_running_view_stop_all_requested(
         self, _msg: RunningView.StopAllRequested
     ) -> None:
-        await self._supervisor.stop_all()
-        self.notify("Stopped all running Spaces")
-        self.refresh_all_views()
+        count = self._supervisor.active_count()
+        if count == 0:
+            self.notify("No Spaces are currently running.", timeout=2.0)
+            self.refresh_all_views()
+            return
+        self.notify(f"Stopping {count} running Space(s)...", title="Stop All", timeout=2.5)
+        try:
+            await self._supervisor.stop_all()
+            self.notify(f"✓ Stopped {count} Space(s)", title="All Spaces Stopped", timeout=3.0)
+        except Exception as exc:
+            self.notify(f"Error while stopping Spaces: {exc}", severity="error")
+        finally:
+            self.refresh_all_views()
 
     # ── Hardware View Handlers ────────────────────────────────────────────────
 
     @work(thread=True)
     def on_hardware_view_rescan_requested(self, _msg: HardwareView.RescanRequested) -> None:
+        self.call_from_thread(
+            self.notify,
+            "Scanning CPU, RAM, Disk, NVIDIA GPU/CUDA & toolchain...",
+            title="Hardware Doctor",
+            timeout=2.5,
+        )
         reset_telemetry_cache()
         self._profile = probe_system()
-        self.call_from_thread(self._after_hardware_refresh, "Hardware re-scan complete.")
+        self.call_from_thread(self._after_hardware_refresh, "✓ Hardware re-scan complete.")
 
-    @work(thread=True)
     def on_hardware_view_bootstrap_requested(self, _msg: HardwareView.BootstrapRequested) -> None:
-        try:
-            self.call_from_thread(
-                self.notify, "Checking & bootstrapping uv and portable ffmpeg...", title="Toolchain"
-            )
-            ensure_uv()
-            ensure_ffmpeg()
+        def _do_bootstrap(on_log, on_prog) -> bool:
+            on_prog(15, "Checking / bootstrapping uv package manager...")
+            on_log("▸ Checking uv package manager...")
+            ensure_uv(on_log)
+            on_prog(55, "Checking / downloading portable static ffmpeg...")
+            on_log("▸ Checking portable static ffmpeg & ffprobe...")
+            ensure_ffmpeg(on_log)
+            on_prog(88, "Re-scanning system hardware & toolchain...")
+            on_log("▸ Refreshing Hardware Doctor profile...")
             reset_telemetry_cache()
             self._profile = probe_system()
-            self.call_from_thread(
-                self._after_hardware_refresh, "All managed helper tools (uv, ffmpeg) are ready!"
-            )
-        except Exception as exc:
-            self.call_from_thread(self.notify, f"Bootstrap failed: {exc}", severity="error")
+            on_prog(100, "All managed helper tools (uv, ffmpeg) are ready!")
+            on_log("✓ All managed helper tools are ready!")
+            return True
+
+        def _after_bootstrap(result: tuple[bool, object] | None) -> None:
+            if result and result[0]:
+                self._after_hardware_refresh("✓ All managed helper tools (uv, ffmpeg) are ready!")
+
+        self.push_screen(
+            ActionProgressModal(
+                title="⚡ Bootstrapping Managed Tools",
+                initial_status="Checking uv and portable ffmpeg...",
+                worker_fn=_do_bootstrap,
+                subtitle_prefix="Toolchain",
+                success_prefix="Tools ready",
+                auto_close_sec=2,
+            ),
+            callback=_after_bootstrap,
+        )
 
     def _after_hardware_refresh(self, message: str) -> None:
-        self.query_one(TopBar).update_profile(self._profile)
+        try:
+            self.query_one(TopBar).update_profile(self._profile)
+        except NoMatches:
+            pass
         self.refresh_all_views()
         self.notify(message, title="Hardware Doctor")
 
@@ -805,32 +920,65 @@ class LocalSpaceApp(App[None]):
     def on_space_detail_panel_model_download_requested(
         self, msg: SpaceDetailPanel.ModelDownloadRequested
     ) -> None:
-        self._download_model_worker(msg.space_id, msg.model_id)
+        self._open_model_download_modal(msg.space_id, msg.model_id)
 
     def on_models_view_download_requested(self, msg: ModelsView.DownloadRequested) -> None:
-        self._download_model_worker(msg.space_id, msg.model_id)
+        self._open_model_download_modal(msg.space_id, msg.model_id)
 
-    @work(thread=True)
-    def _download_model_worker(self, space_id: str, model_id: str) -> None:
-        rec = self._recipes[space_id]
+    def _open_model_download_modal(self, space_id: str, model_id: str) -> None:
+        rec = self._recipes.get(space_id)
+        if not rec:
+            return
         model = next((m for m in rec.models if m.id == model_id), None)
         if not model:
             return
-        self.call_from_thread(
-            self.notify, f"Downloading {model.name} ({model.size_gb:.2f} GB)...", title="Model Vault"
+
+        def _do_download(on_log, on_prog) -> Path:
+            on_log(f"Starting download: {model.name} (~{model.size_gb:.2f} GB) for {rec.name}")
+
+            def _on_model_prog(done: int, total: int, detail: str) -> None:
+                pct = int((done / total) * 100) if total > 0 else 10
+                on_prog(pct, detail)
+
+            return download_model(
+                rec,
+                model,
+                progress_cb=_on_model_prog,
+                hf_token=self._config.huggingface_token,
+                log_cb=on_log,
+            )
+
+        def _after_download(result: tuple[bool, object] | None) -> None:
+            self.refresh_all_views()
+            if result and result[0]:
+                path_name = result[1].name if isinstance(result[1], Path) else model.name
+                self.notify(f"✓ Model ready: {path_name}", title="Model Vault", timeout=4.0)
+
+        self.push_screen(
+            ActionProgressModal(
+                title=f"⬇ Downloading {model.name}",
+                initial_status=f"Connecting for {model.name} (~{model.size_gb:.2f} GB)...",
+                worker_fn=_do_download,
+                subtitle_prefix=f"{model.size_gb:.2f} GB",
+                success_prefix=f"Downloaded {model.name}",
+                auto_close_sec=2,
+            ),
+            callback=_after_download,
         )
-        try:
-            path = download_model(rec, model, hf_token=self._config.huggingface_token)
-            self.call_from_thread(self.refresh_all_views)
-            self.call_from_thread(self.notify, f"✓ Ready: {path.name}", title="Model Downloaded")
-        except Exception as exc:
-            self.call_from_thread(self.notify, f"Download failed: {exc}", severity="error")
 
     def on_models_view_delete_requested(self, msg: ModelsView.DeleteRequested) -> None:
-        rec = self._recipes[msg.space_id]
+        rec = self._recipes.get(msg.space_id)
+        if not rec:
+            return
         model = next((m for m in rec.models if m.id == msg.model_id), None)
-        if model and delete_model(rec, model):
-            self.notify(f"Deleted {model.name}", title="Model Vault")
-            self.refresh_all_views()
-        else:
-            self.notify("Model is not downloaded on disk.", severity="warning")
+        if not model:
+            return
+        try:
+            self.notify(f"Deleting {model.name}...", title="Model Vault", timeout=2.0)
+            if delete_model(rec, model):
+                self.notify(f"✓ Deleted {model.name} (~{model.size_gb:.2f} GB freed)", title="Model Vault")
+                self.refresh_all_views()
+            else:
+                self.notify("Model is not downloaded on disk.", severity="warning")
+        except Exception as exc:
+            self.notify(f"Failed to delete {model.name}: {exc}", severity="error")

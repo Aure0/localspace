@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from rich.text import Text
+from textual import work
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
+from textual.css.query import NoMatches
 from textual.message import Message
 from textual.widgets import Button, ListItem, ListView, RichLog, Static
 
@@ -78,32 +80,67 @@ class RunningView(Horizontal):
     def on_mount(self) -> None:
         self._render_selected_console()
 
+    def _status_line(self, mp: ManagedProcess) -> Text:
+        t = Text()
+        t.append(mp.space_name, style="bold")
+        badge_style = {
+            "running": "bold green",
+            "starting": "bold yellow",
+            "stopped": "dim",
+            "error": "bold red",
+        }.get(mp.status, "dim")
+        t.append(f" [{mp.status.upper()}]", style=badge_style)
+        if mp.url:
+            t.append("  →  ", style="dim")
+            t.append(mp.url, style="underline cyan")
+        return t
+
     def refresh_processes(self, select_space_id: str | None = None) -> None:
         if not self.is_mounted:
             return
         if select_space_id:
             self._selected_id = select_space_id
-        lv = self.query_one("#running-list", ListView)
-        lv.clear()
+        self._rebuild_process_list()
+
+    @work(exclusive=True, group="running-list")
+    async def _rebuild_process_list(self) -> None:
+        if not self.is_mounted:
+            return
+        try:
+            lv = self.query_one("#running-list", ListView)
+        except NoMatches:
+            return
         procs = list(self._supervisor.processes.values())
-        for mp in procs:
-            lv.append(_ProcessRow(mp))
+        rows = [_ProcessRow(mp) for mp in procs]
+        await lv.clear()
+        if rows:
+            await lv.extend(rows)
         if procs and (self._selected_id is None or self._selected_id not in self._supervisor.processes):
             self._selected_id = procs[0].space_id
         self._render_selected_console()
 
     def _render_selected_console(self) -> None:
-        url_lbl = self.query_one("#running-url", Static)
-        open_btn = self.query_one("#btn-open-url", Button)
-        stop_btn = self.query_one("#btn-stop-proc", Button)
-        log_widget = self.query_one("#running-log", RichLog)
-        console_pane = self.query_one("#running-console-pane", Vertical)
+        if not self.is_mounted:
+            return
+        try:
+            url_lbl = self.query_one("#running-url", Static)
+            open_btn = self.query_one("#btn-open-url", Button)
+            stop_btn = self.query_one("#btn-stop-proc", Button)
+            stop_all_btn = self.query_one("#btn-stop-all", Button)
+            log_widget = self.query_one("#running-log", RichLog)
+            console_pane = self.query_one("#running-console-pane", Vertical)
+        except NoMatches:
+            return
+
+        stop_all_btn.label = "Stop All"
+        stop_all_btn.disabled = self._supervisor.active_count() == 0
 
         mp = self._supervisor.processes.get(self._selected_id) if self._selected_id else None
         if not mp:
             url_lbl.update(Text("No active Spaces — press 1 to launch a Space Studio", style="dim"))
             console_pane.border_subtitle = ""
             open_btn.disabled = True
+            stop_btn.label = "■ Stop"
             stop_btn.disabled = True
             log_widget.clear()
             log_widget.write(
@@ -114,14 +151,10 @@ class RunningView(Horizontal):
             )
             return
 
-        status_badge = f"[{mp.status.upper()}]"
-        if mp.url:
-            url_lbl.update(f"{mp.space_name} {status_badge}  →  {mp.url}")
-            open_btn.disabled = False
-        else:
-            url_lbl.update(f"{mp.space_name} {status_badge}")
-            open_btn.disabled = True
+        url_lbl.update(self._status_line(mp))
+        open_btn.disabled = not bool(mp.url)
         console_pane.border_subtitle = f"Log: {mp.log_path}" if mp.log_path else ""
+        stop_btn.label = "■ Stop"
         stop_btn.disabled = mp.status not in ("starting", "running")
 
         log_widget.clear()
@@ -132,13 +165,14 @@ class RunningView(Horizontal):
         if not self.is_mounted:
             return
         if space_id == self._selected_id:
-            self.query_one("#running-log", RichLog).write(line)
-            if line.startswith("[LocalSpace]"):
-                mp = self._supervisor.processes.get(space_id)
-                if mp and mp.url:
-                    self.query_one("#running-url", Static).update(
-                        f"{mp.space_name} [{mp.status.upper()}]  →  {mp.url}"
-                    )
+            try:
+                self.query_one("#running-log", RichLog).write(line)
+                if line.startswith("[LocalSpace]"):
+                    mp = self._supervisor.processes.get(space_id)
+                    if mp:
+                        self.query_one("#running-url", Static).update(self._status_line(mp))
+            except NoMatches:
+                pass
 
     def on_list_view_selected(self, event: ListView.Selected) -> None:
         if isinstance(event.item, _ProcessRow):
@@ -154,6 +188,10 @@ class RunningView(Horizontal):
                 how = open_space_window(mp.url, app_window=cfg.open_in_app_window)
                 self.app.notify(f"Opened {mp.url} in {how}", title=mp.space_name)
         elif bid == "btn-stop-proc" and self._selected_id:
+            event.button.label = "⏳ Stopping…"
+            event.button.disabled = True
             self.post_message(self.StopProcessRequested(self._selected_id))
         elif bid == "btn-stop-all":
+            event.button.label = "⏳ Stopping…"
+            event.button.disabled = True
             self.post_message(self.StopAllRequested())

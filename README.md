@@ -5,7 +5,7 @@
 **55 open-source local AI & ML Spaces — auto-detected, zero-error installed, deeply customizable, and launched directly from your terminal.**
 
 [![CI](https://github.com/Aure0/localspace/actions/workflows/ci.yml/badge.svg)](https://github.com/Aure0/localspace/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-0.3.0-7aa2f7.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.3.1-7aa2f7.svg)](CHANGELOG.md)
 [![Spaces](https://img.shields.io/badge/curated%20spaces-55%20across%209%20categories-9ece6a.svg)](docs/spaces-catalog.md)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-7aa2f7.svg)](https://www.python.org/downloads/)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows-9ece6a.svg)](#installation)
@@ -13,7 +13,7 @@
 
 *Think of **LocalSpace** as the AI/ML auto-installer power of **Visions of Chaos** combined with a local, open-source **HuggingFace Spaces** hub — wrapped in a fast, accessible, modern terminal interface.*
 
-![LocalSpace v0.2 3-Pane Interactive TUI Hub](docs/assets/tui-spaces.png)
+![LocalSpace v0.3.1 3-Pane Interactive TUI Hub](docs/assets/tui-spaces.png)
 
 [Installation](#installation) · [Quick Start](#quick-start) · [55 Spaces (9 Categories)](#55-curated-local-ai-spaces-9-categories) · [Settings & Profiles](docs/settings.md) · [Troubleshooting](#troubleshooting) · [Full Documentation](docs/README.md)
 

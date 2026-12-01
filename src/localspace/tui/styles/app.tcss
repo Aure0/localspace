@@ -765,13 +765,20 @@ ModalScreen {
     margin-left: 1;
 }
 
-/* Install Modal */
-#install-progress-bar {
+/* Install & Action Progress Modals */
+#install-dl-label {
+    height: 1;
+    margin-top: 0;
+}
+
+#install-progress-bar,
+#action-progress-bar {
     width: 100%;
     margin: 1 0;
 }
 
-#install-log {
+#install-log,
+#action-log {
     height: 1fr;
     background: $background;
     border: round $panel;

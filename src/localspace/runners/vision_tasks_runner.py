@@ -5,9 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import time
-import urllib.request
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -15,6 +13,7 @@ from typing import Any
 from _studio_kit import (
     StudioLogger,
     detect_runtime_info,
+    download_with_progress,
     launch_studio,
     make_blocks,
     render_live_log_panel,
@@ -67,47 +66,7 @@ _SPANDREL_CACHE: dict[tuple[str, str], Any] = {}
 
 
 def _download_file(url: str, dest: Path, logger: StudioLogger | None = None) -> Path:
-    if dest.exists() and dest.stat().st_size > 100_000:
-        return dest
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    msg = f"Downloading model weights {dest.name}..."
-    if logger:
-        logger.step(msg)
-    else:
-        print(msg, flush=True)
-    tmp = dest.with_name(dest.name + ".part")
-    req = urllib.request.Request(url, headers={"User-Agent": "LocalSpace/0.3"})
-    try:
-        with urllib.request.urlopen(req, timeout=300) as resp:
-            total = int(resp.headers.get("Content-Length") or 0)
-            done = 0
-            last_pct = -1
-            with tmp.open("wb") as fh:
-                while True:
-                    chunk = resp.read(1024 * 256)
-                    if not chunk:
-                        break
-                    fh.write(chunk)
-                    done += len(chunk)
-                    if total > 0:
-                        pct = int(done * 100 / total)
-                        if pct >= last_pct + 15:
-                            last_pct = pct
-                            pmsg = f"  {dest.name}: {done / 1e6:.1f}/{total / 1e6:.1f} MB ({pct}%)"
-                            if logger:
-                                logger.log(pmsg)
-                            else:
-                                print(pmsg, flush=True)
-        os.replace(tmp, dest)
-    except BaseException:
-        tmp.unlink(missing_ok=True)
-        raise
-    done_msg = f"Cached {dest.name} ({dest.stat().st_size / 1e6:.1f} MB)"
-    if logger:
-        logger.ok(done_msg)
-    else:
-        print(done_msg, flush=True)
-    return dest
+    return download_with_progress(url, dest, logger=logger, min_valid_bytes=100_000)
 
 
 def _ensure_weight(spec: dict[str, str], models_dir: Path, logger: StudioLogger | None = None) -> Path:

@@ -146,6 +146,9 @@ class HardwareView(Vertical):
             try:
                 self.query_one("#hw-specs-content", Static).update(self._render_specs())
                 self.query_one("#hw-tools-content", Static).update(self._render_tools())
+                rescan_btn = self.query_one("#btn-rescan", Button)
+                rescan_btn.label = "↻ Re-Scan"
+                rescan_btn.disabled = False
             except NoMatches:
                 pass
 
@@ -185,6 +188,8 @@ class HardwareView(Vertical):
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "btn-rescan":
+            event.button.label = "⏳ Scanning…"
+            event.button.disabled = True
             self.post_message(self.RescanRequested())
         elif event.button.id == "btn-bootstrap":
             self.post_message(self.BootstrapRequested())

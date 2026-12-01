@@ -6,11 +6,13 @@ import contextlib
 import inspect
 import io
 import os
+import re
 import subprocess
 import sys
 import threading
 import time
 import traceback
+import urllib.request
 from collections import deque
 from pathlib import Path
 from typing import Any
@@ -64,14 +66,39 @@ STUDIO_CSS = """
 """
 
 
+_ANSI_STRIP_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+
+
+def fmt_bytes(n: float) -> str:
+    if n >= 1024**3:
+        return f"{n / (1024**3):.2f} GB"
+    if n >= 1024**2:
+        return f"{n / (1024**2):.1f} MB"
+    if n >= 1024:
+        return f"{n / 1024:.0f} KB"
+    return f"{n:.0f} B"
+
+
+def fmt_eta(seconds: float) -> str:
+    if seconds <= 0 or seconds > 86400:
+        return "--:--"
+    mm, ss = divmod(int(seconds), 60)
+    if mm >= 60:
+        hh, mm = divmod(mm, 60)
+        return f"{hh}:{mm:02d}:{ss:02d}"
+    return f"{mm:02d}:{ss:02d}"
+
+
 class _TeeStream(io.TextIOBase):
-    """Transparently tee writes to the real stream AND to a StudioLogger."""
+    """Transparently tee writes to the real stream AND to a StudioLogger with clean CR progress throttling."""
 
     def __init__(self, orig: Any, logger: StudioLogger, prefix: str = "") -> None:
         self._orig = orig
         self._logger = logger
         self._prefix = prefix
         self._buf = ""
+        self._last_cr_t = 0.0
+        self._last_cr_text = ""
 
     def write(self, data: str) -> int:
         if not data:
@@ -79,18 +106,27 @@ class _TeeStream(io.TextIOBase):
         with contextlib.suppress(Exception):
             self._orig.write(data)
             self._orig.flush()
-        # Normalize progress-bar carriage returns cleanly
-        normalized = data.replace("\r\n", "\n")
-        if "\r" in normalized:
-            parts = normalized.split("\r")
-            normalized = parts[-1]
-            if normalized and not normalized.endswith("\n"):
-                normalized += "\n"
-        self._buf += normalized
+
+        text = data.replace("\r\n", "\n")
+        if "\r" in text and "\n" not in text:
+            # Pure carriage-return progress bar redraw (tqdm / HF Hub / torch.hub)
+            parts = [p for p in text.split("\r") if p.strip()]
+            if parts:
+                clean = _ANSI_STRIP_RE.sub("", parts[-1]).strip()
+                now = time.monotonic()
+                if clean and clean != self._last_cr_text and ("100%" in clean or (now - self._last_cr_t) >= 0.5):
+                    self._last_cr_t = now
+                    self._last_cr_text = clean
+                    self._logger.append_progress(f"{self._prefix}{clean}")
+            return len(data)
+
+        text = text.replace("\r", "\n")
+        self._buf += text
         while "\n" in self._buf:
             line, self._buf = self._buf.split("\n", 1)
-            clean = line.strip()
+            clean = _ANSI_STRIP_RE.sub("", line).strip()
             if clean:
+                self._last_cr_text = ""
                 self._logger.append_raw(f"{self._prefix}{clean}")
         return len(data)
 
@@ -106,6 +142,30 @@ class _TeeStream(io.TextIOBase):
         return getattr(self._orig, "encoding", "utf-8") or "utf-8"
 
 
+def _enable_live_tqdm_progress() -> None:
+    """Ensure tqdm / HuggingFace Hub progress bars emit live updates even when stdout/stderr is piped."""
+    os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "0"
+    os.environ.setdefault("TQDM_MININTERVAL", "0.5")
+    try:
+        import tqdm as _tqdm_mod  # type: ignore[import-not-found]
+
+        orig_init = _tqdm_mod.tqdm.__init__
+        if getattr(orig_init, "_ls_patched", False):
+            return
+
+        def _patched_init(self: Any, *args: Any, **kwargs: Any) -> None:
+            if kwargs.get("disable") is None:
+                kwargs["disable"] = False
+            if kwargs.get("mininterval", 0.1) < 0.5:
+                kwargs["mininterval"] = 0.5
+            orig_init(self, *args, **kwargs)
+
+        _patched_init._ls_patched = True  # type: ignore[attr-defined]
+        _tqdm_mod.tqdm.__init__ = _patched_init  # type: ignore[method-assign]
+    except Exception:
+        pass
+
+
 class StudioLogger:
     """Thread-safe timestamped ring buffer capturing all Space Studio activity & stdout/stderr."""
 
@@ -114,12 +174,14 @@ class StudioLogger:
         self._lock = threading.Lock()
         self._lines: deque[str] = deque(maxlen=max_lines)
         self._installed = False
+        self._last_was_progress = False
         self._orig_stdout: Any = sys.stdout
         self._orig_stderr: Any = sys.stderr
 
     def install_stdio_tee(self) -> None:
         if self._installed:
             return
+        _enable_live_tqdm_progress()
         self._orig_stdout = sys.stdout
         self._orig_stderr = sys.stderr
         sys.stdout = _TeeStream(self._orig_stdout, self)  # type: ignore[assignment]
@@ -129,18 +191,39 @@ class StudioLogger:
     def append_raw(self, line: str) -> None:
         ts = time.strftime("%H:%M:%S")
         with self._lock:
+            self._last_was_progress = False
             if line.startswith("[") and len(line) >= 10 and line[3] == ":" and line[6] == ":":
                 self._lines.append(line)
             else:
                 self._lines.append(f"[{ts}] {line}")
 
+    def append_progress(self, line: str) -> None:
+        """Update the latest progress bar line in-place inside the Studio console."""
+        ts = time.strftime("%H:%M:%S")
+        stamped = f"[{ts}] {line}"
+        with self._lock:
+            if self._last_was_progress and self._lines:
+                self._lines[-1] = stamped
+            else:
+                self._lines.append(stamped)
+                self._last_was_progress = True
+
     def log(self, msg: str) -> None:
         ts = time.strftime("%H:%M:%S")
         line = f"[{ts}] {msg}"
         with self._lock:
+            self._last_was_progress = False
             self._lines.append(line)
         with contextlib.suppress(Exception):
             self._orig_stdout.write(line + "\n")
+            self._orig_stdout.flush()
+
+    def progress(self, msg: str) -> None:
+        """Emit a progress line in-place in Studio logs AND to stdout for LocalSpace Tab 2."""
+        self.append_progress(msg)
+        ts = time.strftime("%H:%M:%S")
+        with contextlib.suppress(Exception):
+            self._orig_stdout.write(f"[{ts}] {msg}\n")
             self._orig_stdout.flush()
 
     def step(self, msg: str) -> None:
@@ -163,12 +246,87 @@ class StudioLogger:
     def clear(self) -> str:
         with self._lock:
             self._lines.clear()
+            self._last_was_progress = False
         self.log(f"Log cleared ({self.space_name}).")
         return self.text()
 
     def text(self) -> str:
         with self._lock:
             return "\n".join(self._lines)
+
+
+def download_with_progress(
+    url: str,
+    dest: Path,
+    *,
+    logger: StudioLogger | None = None,
+    gr_progress: Any | None = None,
+    label: str | None = None,
+    min_valid_bytes: int = 10_000,
+) -> Path:
+    """Download a model weight file atomically with live MB/s, % and ETA in Studio & Gradio."""
+    if dest.exists() and dest.stat().st_size >= min_valid_bytes:
+        return dest
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    name = label or dest.name
+    if logger:
+        logger.step(f"Downloading {name} from {url} ...")
+    else:
+        print(f"Downloading {name}...", flush=True)
+
+    tmp = dest.with_name(dest.name + ".part")
+    req = urllib.request.Request(url, headers={"User-Agent": "LocalSpace/0.3"})
+    t0 = time.monotonic()
+    last_emit = 0.0
+    last_pct = -5
+    try:
+        with urllib.request.urlopen(req, timeout=300) as resp:
+            total = int(resp.headers.get("Content-Length") or 0)
+            done = 0
+            with tmp.open("wb") as fh:
+                while True:
+                    chunk = resp.read(1024 * 256)
+                    if not chunk:
+                        break
+                    fh.write(chunk)
+                    done += len(chunk)
+                    now = time.monotonic()
+                    speed = done / max(0.05, now - t0)
+                    if total > 0:
+                        pct = min(100, int((done / total) * 100))
+                        eta = fmt_eta((total - done) / max(1.0, speed))
+                        if pct >= last_pct + 5 or (now - last_emit) >= 0.8 or pct == 100:
+                            last_pct = pct
+                            last_emit = now
+                            msg = (
+                                f"⬇ {name}: {pct}% · {fmt_bytes(done)} / {fmt_bytes(total)} "
+                                f"· {fmt_bytes(speed)}/s · ETA {eta}"
+                            )
+                            if logger:
+                                logger.progress(msg)
+                            else:
+                                print(msg, flush=True)
+                            if gr_progress is not None:
+                                with contextlib.suppress(Exception):
+                                    gr_progress(done / total, desc=msg)
+                    elif (now - last_emit) >= 1.2:
+                        last_emit = now
+                        msg = f"⬇ {name}: {fmt_bytes(done)} · {fmt_bytes(speed)}/s"
+                        if logger:
+                            logger.progress(msg)
+                        else:
+                            print(msg, flush=True)
+        os.replace(tmp, dest)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+    sz = dest.stat().st_size
+    if logger:
+        logger.ok(f"Cached {name} ({fmt_bytes(sz)}) -> {dest}")
+    else:
+        print(f"Cached {name} ({fmt_bytes(sz)})", flush=True)
+    return dest
 
 
 def detect_runtime_info(device_arg: str = "auto") -> tuple[str, str, bool]:

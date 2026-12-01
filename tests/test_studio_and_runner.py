@@ -148,3 +148,150 @@ async def test_runner_modal_actually_executes_and_preserves_bracket_labels(
         log_text = "\n".join(line.text for line in modal.query_one("#runner-log", RichLog).lines)
         assert "RUNNER_EXECUTED_OK" in log_text, f"RunnerModal failed to execute! Log was:\n{log_text}"
         assert "Completed successfully" in log_text
+
+
+@pytest.mark.asyncio
+async def test_chunked_stream_reader_handles_large_cr_progress_without_overflow() -> None:
+    """Verify >120 KB of CR-only tqdm progress never triggers asyncio's 64 KB LimitOverrunError."""
+    import asyncio
+
+    from localspace.engine.process import iter_stream_lines
+
+    reader = asyncio.StreamReader(limit=65536)
+    # Feed 150 KB of pure \r progress frames (no \n at all!)
+    payload = "".join(f"Downloading model.safetensors: {i % 100:3d}% |{'#' * 40}| {i}/2000 MB\r" for i in range(1800))
+    payload += "Downloading model.safetensors: 100% |########################################| 2000/2000 MB\r"
+    reader.feed_data(payload.encode("utf-8"))
+    reader.feed_eof()
+
+    emitted = [line async for line in iter_stream_lines(reader, cr_throttle_sec=0.05)]
+    assert emitted, "Expected live progress lines from CR stream"
+    assert any("100%" in ln for ln in emitted), f"Expected 100% final frame, got: {emitted[-3:]}"
+
+
+@pytest.mark.asyncio
+async def test_stop_running_space_stops_only_space_never_app(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Clicking Stop on a running Space (even while streaming CR progress) must NEVER exit LocalSpace."""
+    import asyncio
+
+    from localspace.engine.process import ManagedProcess
+    from localspace.tui.widgets import RunningView
+
+    monkeypatch.setenv("LOCALSPACE_HOME", str(tmp_path / "home"))
+    app = LocalSpaceApp()
+    async with app.run_test(size=(130, 38)) as pilot:
+        await pilot.pause(0.3)
+        rec = app._recipes["markitdown"]
+        # Spawn a child that continuously emits CR progress frames until stopped
+        proc = await asyncio.create_subprocess_exec(
+            sys.executable,
+            "-c",
+            "import sys, time\n"
+            "for i in range(500):\n"
+            "    sys.stdout.write(f'Downloading weights: {i}%\\r')\n"
+            "    sys.stdout.flush()\n"
+            "    time.sleep(0.05)\n",
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+            start_new_session=(sys.platform != "win32"),
+        )
+        mp = ManagedProcess(
+            space_id=rec.id,
+            space_name=rec.name,
+            mode_key="webui",
+            command=[sys.executable],
+            cwd=tmp_path,
+            host="127.0.0.1",
+            port=7887,
+            url="http://127.0.0.1:7887",
+            log_path=tmp_path / "run.log",
+            process=proc,
+            status="running",
+        )
+        app._supervisor.processes[rec.id] = mp
+        mp._reader_task = asyncio.create_task(app._supervisor._read_stream(mp, None))
+
+        app.action_switch_tab("tab-running")
+        app.query_one(RunningView).refresh_processes(select_space_id=rec.id)
+        await pilot.pause(0.35)
+
+        await pilot.click("#btn-stop-proc")
+        for _ in range(40):
+            if mp.status == "stopped" and proc.returncode is not None:
+                break
+            await pilot.pause(0.1)
+
+        assert app.is_running is True, "Stopping a Space must NEVER terminate LocalSpace!"
+        assert mp.status == "stopped"
+        assert proc.returncode is not None
+
+
+def test_verbose_uninstall_space_reports_progress_and_handles_readonly_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """uninstall_space streams file counts/bytes and removes read-only files cleanly."""
+    import stat
+
+    from localspace.engine.installer import uninstall_space
+    from localspace.paths import get_space_dir
+
+    monkeypatch.setenv("LOCALSPACE_HOME", str(tmp_path / "home"))
+    sdir = get_space_dir("demo-remove")
+    (sdir / "venv" / "lib").mkdir(parents=True)
+    ro_file = sdir / "repo" / ".git" / "pack.idx"
+    ro_file.parent.mkdir(parents=True)
+    ro_file.write_bytes(b"x" * 8192)
+    ro_file.chmod(stat.S_IREAD)
+    (sdir / "venv" / "lib" / "mod.py").write_bytes(b"y" * 4096)
+
+    logs: list[str] = []
+    progs: list[tuple[int, str]] = []
+    freed = uninstall_space(
+        "demo-remove",
+        log_cb=logs.append,
+        progress_cb=lambda pct, lbl: progs.append((pct, lbl)),
+    )
+    assert not sdir.exists()
+    assert freed >= 12288
+    assert progs and progs[-1][0] == 100
+    assert any("reclaimed" in ln.lower() for ln in logs)
+
+
+@pytest.mark.asyncio
+async def test_action_progress_modal_runs_verbose_task_and_returns_result(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ActionProgressModal executes worker in background, updates progress/logs, and dismisses cleanly."""
+    from localspace.tui.screens import ActionProgressModal
+
+    monkeypatch.setenv("LOCALSPACE_HOME", str(tmp_path / "home"))
+    app = LocalSpaceApp()
+    got: list[tuple[bool, object] | None] = []
+
+    def _worker(on_log, on_prog) -> int:
+        on_prog(30, "Step 1: working...")
+        on_log("Detailed log line 1")
+        on_prog(100, "Step 2: finished!")
+        on_log("Detailed log line 2")
+        return 42
+
+    async with app.run_test(size=(130, 38)) as pilot:
+        await pilot.pause(0.2)
+        app.push_screen(
+            ActionProgressModal(
+                title="Testing Verbose Action",
+                initial_status="Starting...",
+                worker_fn=_worker,
+                auto_close_sec=0,
+            ),
+            callback=got.append,
+        )
+        for _ in range(30):
+            if any(isinstance(s, ActionProgressModal) and s._done for s in app.screen_stack):
+                break
+            await pilot.pause(0.1)
+        await pilot.click("#btn-action-close")
+        await pilot.pause(0.2)
+        assert got == [(True, 42)]

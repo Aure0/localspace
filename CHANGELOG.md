@@ -5,6 +5,24 @@ All notable changes to **LocalSpace** are documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/) and updates its
 documentation in [`docs/`](docs/README.md) alongside every feature, recipe, or CLI change.
 
+## [0.3.1] - 2026-12-01
+
+### Fixed
+- **Stopping a Space Never Exits LocalSpace (`process.py`, `running_view.py`, `app.py`)**:
+  - Replaced `asyncio.StreamReader.readline()` with a chunked 4 KB `\r`+`\n` stream reader (`iter_stream_lines()`), eliminating asyncio's 64 KB `LimitOverrunError` crash on long carriage-return (`tqdm`) download progress bars — which previously re-raised into Textual and closed the entire app when clicking `■ Stop`.
+  - Replaced direct `taskkill` termination with `psutil`-based descendant-only tree termination that explicitly protects LocalSpace's own PID and parent shell, plus `CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP` on Windows subprocesses.
+  - Made `RunningView.refresh_processes()` async (`@work(exclusive=True)` with `await lv.clear(); await lv.extend(...)`) and wrapped all TUI lifecycle handlers in defensive error guards.
+
+### Added & Improved
+- **Instant, Verbose Feedback on Every Action Button (`action_modal.py`, `app.py`, `installer.py`, `space_detail.py`, `running_view.py`, `hardware_view.py`)**:
+  - Clicking **✕ Remove**, **⬇ Download** (Model Vault / Space Inspector), or **⚡ Bootstrap Tools** now immediately opens a sleek live **`ActionProgressModal`** showing an elapsed timer, real `ProgressBar`, deleted file counts & MB/GB freed (handling Windows read-only `.git` files cleanly), and scrollable timestamped logs.
+  - Clicking **↗ Launch Studio** immediately opens **Tab 2 (`▶ Running`)** at t=0 and streams every startup step live (model download → Studio runner sync → Gradio check → server launch → ready → standalone window opened).
+  - Buttons show instant in-place states (`⏳ Launching…`, `⏳ Stopping…`, `⏳ Removing…`, `⏳ Scanning…`).
+- **Real-Time Download Progress Everywhere (`installer.py`, `models.py`, `_studio_kit.py`, `install_modal.py`)**:
+  - **Installations**: Chunked `\r`+`\n` streaming for live `git clone --progress`, live speed/ETA progress for GitHub release downloads, and a live network-speed download heartbeat during multi-GB `uv pip install` (PyTorch/CUDA wheels), displayed in a dedicated live status line inside `InstallModal`.
+  - **Model Vault & Auto-Downloads**: Custom HuggingFace Hub `tqdm` bridge + HTTP resumable speed/ETA reporting streaming exact `%`, `MB / GB`, `MB/s`, and `ETA`.
+  - **Inside Every Running Studio**: Enabled live `tqdm` / HuggingFace Hub progress in piped Studio subprocesses + shared `download_with_progress()` with in-place Studio console & Gradio progress bar updates.
+
 ## [0.3.0] - 2026-12-01
 
 ### Added (Full Standalone HuggingFace-Spaces / VoC Studio Architecture)

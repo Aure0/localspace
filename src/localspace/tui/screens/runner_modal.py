@@ -14,7 +14,11 @@ from textual.screen import ModalScreen
 from textual.widgets import Button, Input, RichLog, Select, Static, Switch, TextArea
 
 from localspace.engine.media import render_image_halfblock, render_wav_waveform
-from localspace.engine.process import resolve_launch_command, terminate_process_tree
+from localspace.engine.process import (
+    iter_stream_lines,
+    resolve_launch_command,
+    terminate_process_tree,
+)
 from localspace.paths import is_windows
 from localspace.recipes.schema import LaunchModeSpec, Recipe
 from localspace.system.compat import CompatibilityReport
@@ -173,12 +177,15 @@ class RunnerModal(ModalScreen[None]):
                 input_values=values,
             )
             env["PYTHONUNBUFFERED"] = "1"
+            env["HF_HUB_DISABLE_PROGRESS_BARS"] = "0"
             log.write(f"$ {' '.join(cmd)}")
             log.write(f"Working directory: {cwd}")
 
             kwargs: dict[str, Any] = {}
             if is_windows():
-                kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+                kwargs["creationflags"] = getattr(
+                    subprocess, "CREATE_NEW_PROCESS_GROUP", 0
+                ) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
             else:
                 kwargs["start_new_session"] = True
 
@@ -191,11 +198,7 @@ class RunnerModal(ModalScreen[None]):
                 **kwargs,
             )
             assert self._proc.stdout is not None
-            while True:
-                raw = await self._proc.stdout.readline()
-                if not raw:
-                    break
-                line = raw.decode("utf-8", errors="replace").rstrip("\r\n")
+            async for line in iter_stream_lines(self._proc.stdout, cr_throttle_sec=0.45):
                 if line.startswith("LOCALSPACE_OUTPUT:"):
                     outputs.append(Path(line.split(":", 1)[1].strip()))
                 elif self.is_mounted:

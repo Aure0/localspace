@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import codecs
+import contextlib
 import os
 import re
 import shutil
@@ -9,10 +11,14 @@ import stat
 import subprocess
 import tarfile
 import tempfile
+import threading
+import time
 import zipfile
 from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
+
+import psutil
 
 from localspace.http import download_resumable, get_json_with_retry, github_headers
 from localspace.paths import (
@@ -39,11 +45,34 @@ from localspace.system.toolchain import ensure_system_tools, ensure_uv
 
 LogCallback = Callable[[str], None]
 ProgressCallback = Callable[[int, int, str], None]
+StatusCallback = Callable[[str], None]
 
 _PEP503_RE = re.compile(r"[-_.]+")
 _GIT_PKG_RE = re.compile(r"/([^/]+?)(?:\.git)?(?:@.*)?$")
 _PKG_NAME_RE = re.compile(r"^([A-Za-z0-9_.-]+)")
 _CUDA_ASSET_RE = re.compile(r"cuda-(\d+)\.(\d+)")
+_ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+_UV_DL_RE = re.compile(r"(?:Downloading|Fetching)\s+([^\s(]+(?:\s*\([^)]+\))?)", re.IGNORECASE)
+
+
+def _format_bytes(n: float) -> str:
+    if n >= 1024**3:
+        return f"{n / (1024**3):.2f} GB"
+    if n >= 1024**2:
+        return f"{n / (1024**2):.1f} MB"
+    if n >= 1024:
+        return f"{n / 1024:.0f} KB"
+    return f"{n:.0f} B"
+
+
+def _format_eta(seconds: float) -> str:
+    if seconds <= 0 or seconds > 86400:
+        return "--:--"
+    mm, ss = divmod(int(seconds), 60)
+    if mm >= 60:
+        hh, mm = divmod(mm, 60)
+        return f"{hh}:{mm:02d}:{ss:02d}"
+    return f"{mm:02d}:{ss:02d}"
 
 
 class InstallError(RuntimeError):
@@ -151,6 +180,14 @@ _UV_NOISE_PREFIXES = (
 )
 
 
+def _net_bytes_recv() -> int:
+    try:
+        c = psutil.net_io_counters()
+        return int(c.bytes_recv) if c else 0
+    except Exception:
+        return 0
+
+
 def _run_stream(
     cmd: list[str],
     cwd: Path | None,
@@ -160,6 +197,7 @@ def _run_stream(
     raw_log_fh=None,
     filter_uv_noise: bool = False,
     quiet_cmd: bool = False,
+    status_cb: StatusCallback | None = None,
 ) -> int:
     if not quiet_cmd:
         log(f"$ {' '.join(cmd)}")
@@ -173,23 +211,127 @@ def _run_stream(
         env=run_env,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        bufsize=1,
         creationflags=creationflags,
     )
     assert proc.stdout is not None
-    for line in proc.stdout:
-        line_clean = line.rstrip("\r\n")
+
+    state_lock = threading.Lock()
+    stop_heartbeat = threading.Event()
+    last_output_t = [time.monotonic()]
+    active_pkg = [""]
+    cmd_start_t = time.monotonic()
+    start_net = _net_bytes_recv()
+
+    def _heartbeat() -> None:
+        prev_net = start_net
+        prev_t = time.monotonic()
+        while not stop_heartbeat.wait(2.5):
+            now = time.monotonic()
+            with state_lock:
+                idle = now - last_output_t[0]
+                pkg = active_pkg[0]
+            if idle < 2.2:
+                prev_net = _net_bytes_recv()
+                prev_t = now
+                continue
+            cur_net = _net_bytes_recv()
+            dt = max(0.2, now - prev_t)
+            rate = max(0.0, (cur_net - prev_net) / dt)
+            total_rx = max(0, cur_net - start_net)
+            elapsed = int(now - cmd_start_t)
+            mm, ss = divmod(elapsed, 60)
+            prev_net = cur_net
+            prev_t = now
+
+            label = f"Downloading {pkg}" if pkg else "Working / downloading packages"
+            if rate > 50_000 or total_rx > 1_000_000:
+                hb = f"⬇ {label}… {_format_bytes(total_rx)} received · {_format_bytes(rate)}/s · {mm:02d}:{ss:02d}"
+            else:
+                hb = f"⏳ {label}… still active ({mm:02d}:{ss:02d} elapsed)"
+            if status_cb:
+                with contextlib.suppress(Exception):
+                    status_cb(hb)
+            log(f"  {hb}")
+
+    hb_thread: threading.Thread | None = None
+    if not quiet_cmd:
+        hb_thread = threading.Thread(target=_heartbeat, daemon=True)
+        hb_thread.start()
+
+    decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+    buf = ""
+    last_cr_emit = 0.0
+    last_cr_text = ""
+
+    def _emit_line(line_clean: str, is_cr: bool) -> None:
+        nonlocal last_cr_emit, last_cr_text
         if not line_clean:
-            continue
+            return
+        now = time.monotonic()
+        with state_lock:
+            last_output_t[0] = now
+            m_dl = _UV_DL_RE.search(line_clean)
+            if m_dl:
+                active_pkg[0] = m_dl.group(1)
+            elif line_clean.startswith(("Installed ", "Prepared ", "Audited ", "Resolved ")):
+                active_pkg[0] = ""
+
         if filter_uv_noise and line_clean.startswith(_UV_NOISE_PREFIXES):
             if raw_log_fh is not None:
                 raw_log_fh.write(f"  {line_clean}\n")
                 raw_log_fh.flush()
-            continue
+            return
+
+        if is_cr:
+            is_final = "100%" in line_clean
+            if line_clean == last_cr_text or (not is_final and (now - last_cr_emit) < 0.45):
+                return
+            last_cr_emit = now
+            last_cr_text = line_clean
+        else:
+            last_cr_text = ""
+
+        if status_cb and (is_cr or "%" in line_clean or line_clean.startswith(("Downloading ", "Prepared ", "Installed "))):
+            with contextlib.suppress(Exception):
+                status_cb(line_clean[:120])
         log(f"  {line_clean}")
+
+    try:
+        fd = proc.stdout.fileno()
+        while True:
+            try:
+                raw = os.read(fd, 4096)
+            except OSError:
+                break
+            if not raw:
+                break
+            buf += decoder.decode(raw, final=False).replace("\r\n", "\n")
+            while True:
+                nl = buf.find("\n")
+                cr = buf.find("\r")
+                if nl == -1 and cr == -1:
+                    if len(buf) > 4096:
+                        _emit_line(_ANSI_RE.sub("", buf).strip(), False)
+                        buf = ""
+                    break
+                if nl != -1 and (cr == -1 or nl < cr):
+                    seg = _ANSI_RE.sub("", buf[:nl]).strip()
+                    buf = buf[nl + 1 :]
+                    _emit_line(seg, False)
+                else:
+                    seg = _ANSI_RE.sub("", buf[:cr]).strip()
+                    buf = buf[cr + 1 :]
+                    _emit_line(seg, True)
+        tail = _ANSI_RE.sub("", buf + decoder.decode(b"", final=True)).strip()
+        if tail:
+            _emit_line(tail, False)
+    finally:
+        stop_heartbeat.set()
+        if hb_thread is not None:
+            hb_thread.join(timeout=0.5)
+        with contextlib.suppress(Exception):
+            proc.stdout.close()
+
     rc = proc.wait()
     if not quiet_cmd:
         log(f"  [exit code {rc}]")
@@ -330,16 +472,44 @@ def _extract_archive_flat(archive: Path, dest_dir: Path) -> None:
                             out.chmod(out.stat().st_mode | stat.S_IEXEC)
 
 
-def _download_with_log(url: str, dest: Path, log: Callable[[str], None]) -> None:
+def _download_with_log(
+    url: str,
+    dest: Path,
+    log: Callable[[str], None],
+    status_cb: StatusCallback | None = None,
+) -> None:
     log(f"Downloading {dest.name} ...")
-    last_pct = [-20]
+    t0 = time.monotonic()
+    last_log_t = [0.0]
+    last_log_pct = [-10]
+    last_status_t = [0.0]
 
     def on_prog(done: int, total: int) -> None:
+        now = time.monotonic()
+        elapsed = max(0.05, now - t0)
+        speed = done / elapsed
         if total > 0:
-            pct = int((done / total) * 100)
-            if pct >= last_pct[0] + 20:
-                last_pct[0] = pct
-                log(f"  {dest.name}: {pct}% ({done / 1e6:.1f}/{total / 1e6:.1f} MB)")
+            pct = min(100, int((done / total) * 100))
+            eta = _format_eta((total - done) / max(1.0, speed))
+            msg = (
+                f"⬇ {dest.name}: {pct}% · {_format_bytes(done)} / {_format_bytes(total)} "
+                f"· {_format_bytes(speed)}/s · ETA {eta}"
+            )
+            if status_cb and (pct == 100 or (now - last_status_t[0]) >= 0.25):
+                last_status_t[0] = now
+                with contextlib.suppress(Exception):
+                    status_cb(msg)
+            if pct >= last_log_pct[0] + 5 or (now - last_log_t[0]) >= 2.5 or pct == 100:
+                last_log_pct[0] = pct
+                last_log_t[0] = now
+                log(f"  {msg}")
+        elif (now - last_log_t[0]) >= 2.0:
+            last_log_t[0] = now
+            msg = f"⬇ {dest.name}: {_format_bytes(done)} · {_format_bytes(speed)}/s"
+            if status_cb:
+                with contextlib.suppress(Exception):
+                    status_cb(msg)
+            log(f"  {msg}")
 
     download_resumable(url, dest, headers=github_headers(), progress_cb=on_prog, timeout=300.0)
 
@@ -350,6 +520,7 @@ def _install_github_release(
     plan: ComputePlan,
     log: Callable[[str], None],
     progress: ProgressCallback | None,
+    status_cb: StatusCallback | None = None,
 ) -> Path:
     spec: GitHubReleaseSpec | None = recipe.install.github_release
     if spec is None:
@@ -396,7 +567,9 @@ def _install_github_release(
         with tempfile.TemporaryDirectory(prefix=f"localspace-{recipe.id}-") as tmp:
             tmp_path = Path(tmp)
             main_file = tmp_path / main_asset["name"]
-            _download_with_log(main_asset["browser_download_url"], main_file, log)
+            _download_with_log(
+                main_asset["browser_download_url"], main_file, log, status_cb=status_cb
+            )
             is_archive = main_file.name.lower().endswith((".tar.gz", ".tgz", ".zip"))
             if spec.single_binary or not is_archive:
                 staged_binary = staging_dir / exe_name
@@ -410,7 +583,9 @@ def _install_github_release(
                 if progress:
                     progress(3, 4, f"Downloading {companion_asset['name']}")
                 comp_file = tmp_path / companion_asset["name"]
-                _download_with_log(companion_asset["browser_download_url"], comp_file, log)
+                _download_with_log(
+                    companion_asset["browser_download_url"], comp_file, log, status_cb=status_cb
+                )
                 _extract_archive_flat(comp_file, staging_dir)
 
         staged_binary = staging_dir / exe_name
@@ -508,6 +683,7 @@ def _install_python_space(
     log: Callable[[str], None],
     progress_cb: ProgressCallback | None,
     raw_log_fh=None,
+    status_cb: StatusCallback | None = None,
 ) -> None:
     from localspace.state import load_config
 
@@ -533,15 +709,24 @@ def _install_python_space(
         env_git = build_managed_env(extra=global_env)
         if repo_dir.exists() and (repo_dir / ".git").exists():
             log(f"Updating existing repository at {repo_dir}...")
-            _run_stream(["git", "pull", "--ff-only"], cwd=repo_dir, env=env_git, log=log, raw_log_fh=raw_log_fh)
+            _run_stream(
+                ["git", "pull", "--ff-only"],
+                cwd=repo_dir,
+                env=env_git,
+                log=log,
+                raw_log_fh=raw_log_fh,
+                status_cb=status_cb,
+            )
         else:
             if repo_dir.exists():
-                shutil.rmtree(repo_dir)
+                _rmtree_robust(repo_dir)
             cmd = ["git", "clone", "--depth", "1", "--progress"]
             if git_ref:
                 cmd.extend(["--branch", git_ref])
             cmd.extend([recipe.install.git_repo, str(repo_dir)])
-            rc = _run_stream(cmd, cwd=space_dir, env=env_git, log=log, raw_log_fh=raw_log_fh)
+            rc = _run_stream(
+                cmd, cwd=space_dir, env=env_git, log=log, raw_log_fh=raw_log_fh, status_cb=status_cb
+            )
             if rc != 0:
                 raise InstallError(f"Failed to clone {recipe.install.git_repo} (exit {rc}).")
         state.repo_path = str(repo_dir)
@@ -563,6 +748,7 @@ def _install_python_space(
             log=log,
             raw_log_fh=raw_log_fh,
             filter_uv_noise=True,
+            status_cb=status_cb,
         )
         if rc != 0:
             raise InstallError(
@@ -607,6 +793,7 @@ def _install_python_space(
             log=log,
             raw_log_fh=raw_log_fh,
             filter_uv_noise=True,
+            status_cb=status_cb,
         )
         if rc != 0:
             raise InstallError(
@@ -632,6 +819,7 @@ def _install_python_space(
             log=log,
             raw_log_fh=raw_log_fh,
             filter_uv_noise=True,
+            status_cb=status_cb,
         )
         if rc != 0 and ort_pkg == "onnxruntime-gpu":
             log("onnxruntime-gpu install failed — falling back cleanly to onnxruntime (CPU)...")
@@ -642,6 +830,7 @@ def _install_python_space(
                 log=log,
                 raw_log_fh=raw_log_fh,
                 filter_uv_noise=True,
+                status_cb=status_cb,
             )
         if rc != 0:
             raise InstallError("Failed to install onnxruntime.")
@@ -688,6 +877,7 @@ def _install_python_space(
             log=log,
             raw_log_fh=raw_log_fh,
             filter_uv_noise=True,
+            status_cb=status_cb,
         )
         if rc != 0:
             log("Retrying dependency install with --no-build-isolation (self-heal)...")
@@ -698,6 +888,7 @@ def _install_python_space(
                 log=log,
                 raw_log_fh=raw_log_fh,
                 filter_uv_noise=True,
+                status_cb=status_cb,
             )
         if rc != 0:
             raise InstallError(f"Dependency installation failed (exit {rc}). Log: {log_file}")
@@ -711,6 +902,7 @@ def _install_python_space(
             log=log,
             raw_log_fh=raw_log_fh,
             filter_uv_noise=True,
+            status_cb=status_cb,
         )
         if rc != 0:
             raise InstallError("Failed editable package install (--no-deps).")
@@ -783,6 +975,7 @@ def install_space(
     reinstall: bool = False,
     log_cb: LogCallback | None = None,
     progress_cb: ProgressCallback | None = None,
+    status_cb: StatusCallback | None = None,
 ) -> SpaceInstallState:
     """Install a Local Space end-to-end with hardware-matched packages and verbose logging."""
     ensure_base_dirs()
@@ -832,13 +1025,16 @@ def install_space(
                     get_space_bin_dir(recipe.id),
                 ):
                     if sub.exists():
-                        shutil.rmtree(sub, ignore_errors=True)
+                        log(f"  Removing {sub.name}/ ...")
+                        _rmtree_robust(sub)
             space_dir.mkdir(parents=True, exist_ok=True)
 
             ensure_system_tools(recipe.requirements.system_tools, log)
 
             if recipe.install.strategy == "github_release":
-                binary_path = _install_github_release(recipe, profile, compute_plan, log, progress_cb)
+                binary_path = _install_github_release(
+                    recipe, profile, compute_plan, log, progress_cb, status_cb=status_cb
+                )
                 state.binary_path = str(binary_path)
                 if progress_cb:
                     progress_cb(4, 4, "Verifying binary")
@@ -850,7 +1046,9 @@ def install_space(
                     )
                 if recipe.install.verify_command:
                     cmd = [c.replace("{binary}", str(binary_path)) for c in recipe.install.verify_command]
-                    rc = _run_stream(cmd, cwd=space_dir, env=env, log=log, raw_log_fh=log_fh)
+                    rc = _run_stream(
+                        cmd, cwd=space_dir, env=env, log=log, raw_log_fh=log_fh, status_cb=status_cb
+                    )
                     if rc != 0:
                         raise InstallError(f"Verification command exited with code {rc}.")
             else:
@@ -863,6 +1061,7 @@ def install_space(
                     log,
                     progress_cb,
                     raw_log_fh=log_fh,
+                    status_cb=status_cb,
                 )
 
             state.status = "installed"
@@ -882,16 +1081,125 @@ def install_space(
             raise InstallError(str(exc)) from exc
 
 
-def uninstall_space(space_id: str, purge_models: bool = False) -> None:
-    """Remove a Space's isolated environment and repository cleanly."""
+def _chmod_and_retry(func, path: str, _exc_info=None) -> None:
+    """Windows-safe rmtree error handler clearing read-only bits (e.g. .git packfiles)."""
+    with contextlib.suppress(OSError):
+        os.chmod(path, stat.S_IWRITE | stat.S_IREAD | stat.S_IEXEC)
+    with contextlib.suppress(OSError):
+        func(path)
+
+
+def _rmtree_robust(path: Path) -> None:
+    if not path.exists():
+        return
+    try:
+        shutil.rmtree(path, onexc=_chmod_and_retry)  # type: ignore[call-arg]
+    except TypeError:
+        shutil.rmtree(path, onerror=_chmod_and_retry)
+
+
+def uninstall_space(
+    space_id: str,
+    purge_models: bool = False,
+    *,
+    log_cb: LogCallback | None = None,
+    progress_cb: Callable[[int, str], None] | None = None,
+) -> int:
+    """Remove a Space's isolated environment & repo cleanly, streaming real-time file/MB progress."""
+    def _log(msg: str) -> None:
+        if log_cb:
+            ts = datetime.now().strftime("%H:%M:%S")
+            log_cb(f"[{ts}] {msg}")
+
+    def _prog(pct: int, label: str) -> None:
+        if progress_cb:
+            progress_cb(max(0, min(100, pct)), label)
+
     space_dir = get_space_dir(space_id)
+    freed_bytes = 0
+
+    _prog(5, f"Scanning {space_id} files to remove...")
+    _log(f"Scanning Space directory: {space_dir}")
+
     if purge_models:
         state = load_space_state(space_id)
         for rec in state.installed_models.values():
             p = Path(rec.local_path)
-            if p.is_file():
-                p.unlink(missing_ok=True)
-            elif p.is_dir():
-                shutil.rmtree(p, ignore_errors=True)
-    if space_dir.exists():
-        shutil.rmtree(space_dir, ignore_errors=True)
+            if p.exists():
+                _log(f"Removing linked model weights: {p}")
+                if p.is_file():
+                    with contextlib.suppress(OSError):
+                        freed_bytes += p.stat().st_size
+                        p.unlink(missing_ok=True)
+                elif p.is_dir():
+                    _rmtree_robust(p)
+
+    if not space_dir.exists():
+        _log("Space directory already absent — nothing to remove.")
+        _prog(100, "Space removed")
+        return freed_bytes
+
+    files_to_remove: list[tuple[Path, int]] = []
+    dirs_to_remove: list[Path] = []
+    total_bytes = 0
+    for root, dirs, files in os.walk(space_dir, topdown=False):
+        root_p = Path(root)
+        for fname in files:
+            fp = root_p / fname
+            sz = 0
+            with contextlib.suppress(OSError):
+                if not fp.is_symlink():
+                    sz = fp.stat().st_size
+            files_to_remove.append((fp, sz))
+            total_bytes += sz
+        dirs_to_remove.extend(root_p / dname for dname in dirs)
+
+    total_items = len(files_to_remove) + len(dirs_to_remove) + 1
+    _log(f"Found {len(files_to_remove):,} files across {len(dirs_to_remove):,} folders ({_format_bytes(total_bytes)})")
+    _prog(12, f"Removing {len(files_to_remove):,} files ({_format_bytes(total_bytes)})...")
+
+    last_emit_t = time.monotonic()
+    last_log_t = time.monotonic()
+    failed_paths = 0
+
+    for removed_items, (fp, sz) in enumerate(files_to_remove, start=1):
+        try:
+            fp.unlink(missing_ok=True)
+            freed_bytes += sz
+        except PermissionError:
+            try:
+                os.chmod(fp, stat.S_IWRITE | stat.S_IREAD)
+                fp.unlink(missing_ok=True)
+                freed_bytes += sz
+            except OSError:
+                failed_paths += 1
+        except OSError:
+            failed_paths += 1
+        now = time.monotonic()
+        if (now - last_emit_t) >= 0.12 or removed_items == len(files_to_remove):
+            last_emit_t = now
+            pct = 12 + int((removed_items / max(1, total_items)) * 78)
+            rel_top = fp.relative_to(space_dir).parts[0] if fp.is_relative_to(space_dir) else space_dir.name
+            lbl = (
+                f"Removing {rel_top}/ — {removed_items:,}/{len(files_to_remove):,} files "
+                f"({_format_bytes(freed_bytes)} freed)"
+            )
+            _prog(pct, lbl)
+            if (now - last_log_t) >= 0.9:
+                last_log_t = now
+                _log(f"  {lbl}")
+
+    _prog(92, f"Cleaning up {len(dirs_to_remove):,} folders...")
+    _log(f"Cleaning up {len(dirs_to_remove):,} folders...")
+    for dp in dirs_to_remove:
+        try:
+            dp.rmdir()
+        except OSError:
+            _rmtree_robust(dp)
+
+    _rmtree_robust(space_dir)
+    if failed_paths:
+        _log(f"! Note: {failed_paths} locked file(s) could not be unlinked immediately.")
+    _log(f"✓ Removed {space_id} — reclaimed {_format_bytes(freed_bytes)}.")
+    _prog(100, f"Removed {space_id} ({_format_bytes(freed_bytes)} freed)")
+    return freed_bytes
