@@ -54,6 +54,6 @@ launch:
       description: "Launch Microsoft TRELLIS 3D generation Gradio interface."
       command: ["{python}", "{repo}/app.py"]
       working_dir: repo
-      default_port: 7877
+      default_port: 7904
       ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
       health_path: "/"

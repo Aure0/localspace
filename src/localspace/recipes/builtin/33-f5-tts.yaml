@@ -47,6 +47,6 @@ launch:
       description: "Launch F5-TTS Gradio studio for voice cloning and multi-style speech."
       command: ["{python}", "-m", "f5_tts.infer.infer_gradio", "--host", "{host}", "--port", "{port}"]
       working_dir: space
-      default_port: 7874
+      default_port: 7901
       ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
       health_path: "/"

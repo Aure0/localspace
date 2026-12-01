@@ -1,0 +1,81 @@
+id: moondream-vision
+name: Moondream2 Vision AI
+tagline: Fast 1.9B local VLM for captioning, Visual Q&A + reasoning, detection & point localization
+description: >
+  Vikhyat's beloved tiny-yet-mighty 1.9B open-source vision-language model (`vikhyatk/moondream2`,
+  revision `2025-06-21`). Supports short/normal/long image captioning, Visual Q&A (including optional
+  step-by-step reasoning), zero-shot object bounding-box detection, and precision point localization
+  — all in ~4 GB VRAM with zero native DLL hassles.
+category: vision
+icon: "🌙"
+tags:
+  - vision
+  - vlm
+  - moondream
+  - captioning
+  - vqa
+  - localization
+homepage: https://moondream.ai/
+repo_url: https://github.com/vikhyat/moondream
+license: Apache-2.0
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 4
+  min_ram_gb: 6
+  disk_gb: 4
+  cpu_supported: true
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+  extra_packages:
+    - transformers>=4.46.0
+    - accelerate>=1.0.0
+    - einops>=0.8.0
+    - pillow>=10.4.0
+    - gradio>=4.44.0
+  bundled_runner: vision_science_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, transformers, einops, gradio; print('Moondream2 Studio ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch Moondream2 Caption, Visual Q&A, Object Detection & Point Localization Studio.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - moondream
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7922
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

@@ -1,0 +1,96 @@
+id: rapidocr-studio
+name: RapidOCR Ultra-Fast ONNX
+tagline: Millisecond offline PP-OCRv4 text extraction on CPU — zero PyTorch required
+description: >
+  RapidAI's ultra-lightweight ONNX Runtime conversion of PaddleOCR PP-OCRv4. Installs in
+  seconds with zero PyTorch or CUDA dependencies, detects rotated text automatically via angle
+  classification, highlights text polygons, and exports clean text + JSON in milliseconds.
+category: ocr
+icon: "⚡"
+tags:
+  - ocr
+  - rapidocr
+  - onnx
+  - cpu-fast
+  - lightweight
+  - receipts
+homepage: https://rapidai.github.io/RapidOCRDocs/
+repo_url: https://github.com/RapidAI/RapidOCR
+license: Apache-2.0
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 0
+  min_ram_gb: 2
+  disk_gb: 0.5
+  cpu_supported: true
+  cpu_fast: true
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: false
+  onnxruntime_required: true
+  extra_packages:
+    - rapidocr>=2.0.0
+    - opencv-python-headless>=4.10.0
+    - pillow>=10.4.0
+    - gradio>=4.44.0
+  bundled_runner: ocr_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "from rapidocr import RapidOCR; import gradio; print('RapidOCR ONNX Studio ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: []
+    low: []
+    medium: []
+    high: []
+    ultra: []
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch RapidOCR Ultra-Fast ONNX Studio with polygon overlay and JSON export.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - rapidocr
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+      working_dir: space
+      default_port: 7928
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /
+    terminal:
+      kind: native_runner
+      label: Terminal CLI
+      description: Extract text from an image in milliseconds via RapidOCR ONNX.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - rapidocr
+        - --output-dir
+        - "{output_dir}"
+      working_dir: space
+      output_type: text
+      inputs:
+        - name: input_file
+          label: Image / Scan Path
+          type: file
+          required: true
+          placeholder: /path/to/receipt.png
+          flag: --input

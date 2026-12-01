@@ -50,6 +50,6 @@ launch:
       description: "Start WanGP's low-VRAM video generation WebUI."
       command: ["{python}", "{repo}/wgp.py", "--server-name", "{host}", "--server-port", "{port}", "{tier_args}"]
       working_dir: repo
-      default_port: 7870
+      default_port: 7898
       ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
       health_path: "/"

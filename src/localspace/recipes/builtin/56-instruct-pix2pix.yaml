@@ -1,0 +1,82 @@
+id: instruct-pix2pix
+name: InstructPix2Pix Studio
+tagline: Edit any photograph using plain English instructions (InstructPix2Pix & MagicBrush)
+description: >
+  Natural-language image editor powered by InstructPix2Pix and MagicBrush. Upload any photo
+  and type instructions like "turn it into a snowy night", "make it a Monet watercolor", or
+  "replace the sky with aurora borealis" — with Text & Image CFG controls, Before/After slider,
+  and FP16 model CPU offload tuned for 8 GB GPUs.
+category: image
+icon: "✎"
+tags:
+  - image
+  - editing
+  - instruct-pix2pix
+  - magicbrush
+  - diffusers
+  - photo
+homepage: https://www.timothybrooks.com/instruct-pix2pix
+repo_url: https://github.com/timothybrooks/instruct-pix2pix
+license: MIT
+requirements:
+  min_vram_gb: 4
+  recommended_vram_gb: 6
+  min_ram_gb: 8
+  disk_gb: 6
+  cpu_supported: true
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+  extra_packages:
+    - diffusers>=0.32.0
+    - transformers>=4.46.0
+    - accelerate>=1.0.0
+    - safetensors>=0.4.5
+    - pillow>=10.4.0
+    - gradio>=4.44.0
+  bundled_runner: creative_image_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, diffusers, gradio; print('InstructPix2Pix Studio ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch InstructPix2Pix & MagicBrush Photo Editor Studio with Before/After slider.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - instruct_pix2pix
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7910
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

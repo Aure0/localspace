@@ -1,0 +1,79 @@
+id: pix2text-math
+name: Pix2Text Math & Doc OCR
+tagline: Open-source Mathpix alternative — LaTeX equations, layouts, tables & multilingual OCR
+description: >
+  Turn screenshots of research papers, textbooks, and handwritten/printed math formulas into
+  clean LaTeX and Markdown. Combines Mathematical Formula Detection (MFD), Formula Recognition
+  (MFR), layout analysis, and multilingual OCR with live rendered Markdown/KaTeX preview.
+category: ocr
+icon: "∑"
+tags:
+  - ocr
+  - math
+  - latex
+  - pix2text
+  - scientific
+  - tables
+homepage: https://github.com/breezedeus/Pix2Text
+repo_url: https://github.com/breezedeus/Pix2Text
+license: MIT
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 4
+  min_ram_gb: 6
+  disk_gb: 3
+  cpu_supported: true
+  cpu_fast: true
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+  onnxruntime_required: true
+  extra_packages:
+    - pix2text>=1.1.2
+    - pillow>=10.4.0
+    - gradio>=4.44.0
+  bundled_runner: ocr_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import pix2text, gradio; print('Pix2Text Math OCR ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch Pix2Text Math Formula, Layout & Scientific Document OCR Studio.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - pix2text
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7925
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

@@ -25,22 +25,32 @@ from localspace.tui.app import LocalSpaceApp
 from localspace.tui.screens.runner_modal import RunnerModal
 
 
-def test_all_55_spaces_have_studio_defaults_and_valid_bundled_runners(
+def test_all_75_spaces_have_studio_defaults_unique_ports_and_valid_bundled_runners(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    import py_compile
+
     monkeypatch.setenv("LOCALSPACE_HOME", str(tmp_path / "home"))
     recipes = load_all_recipes()
-    assert len(recipes) == 55
+    assert len(recipes) == 75
 
     webui_defaults = 0
+    seen_ports: dict[int, str] = {}
     runners_dir = Path(__file__).resolve().parent.parent / "src" / "localspace" / "runners"
     assert (runners_dir / "_studio_kit.py").is_file()
+
+    # Verify every bundled runner compiles cleanly with zero syntax errors
+    for py_file in sorted(runners_dir.glob("*.py")):
+        py_compile.compile(str(py_file), doraise=True)
 
     for rid, rec in recipes.items():
         default_mode = rec.launch.modes[rec.launch.default_mode]
         if default_mode.kind == "webui":
             webui_defaults += 1
             assert default_mode.default_port is not None, f"{rid} webui mode missing default_port"
+            port = default_mode.default_port
+            assert port not in seen_ports, f"Port collision on {port}: {seen_ports[port]} vs {rid}"
+            seen_ports[port] = rid
         if rec.install.bundled_runner:
             src = runners_dir / rec.install.bundled_runner
             assert src.is_file(), f"{rid} missing bundled runner: {src}"
@@ -49,13 +59,23 @@ def test_all_55_spaces_have_studio_defaults_and_valid_bundled_runners(
                     pkg.lower().startswith("gradio") for pkg in rec.install.extra_packages
                 ), f"{rid} Studio WebUI must declare gradio in extra_packages"
 
-    # 54 Spaces launch full Studios by default (+ llama-cpp with native_chat & webui)
-    assert webui_defaults == 54
+    # 74 Spaces launch full Studios by default (+ llama-cpp with native_chat & webui)
+    assert webui_defaults == 74
+
+    # Verify Wave 1 git-patched & bundled Studio recipes resolve cleanly
+    ic_light = recipes["ic-light-relight"]
+    assert len(ic_light.install.patches) == 2
+    assert "webui" in ic_light.launch.modes and "webui_bg" in ic_light.launch.modes
+
+    ddcolor = recipes["ddcolor-colorize"]
+    assert ddcolor.install.bundled_runner == "vision_science_runner.py"
+    assert "{repo}" in ddcolor.launch.modes["webui"].command
 
     # Verify sync_bundled_runner copies BOTH _studio_kit.py AND the recipe runner
-    synced = sync_bundled_runner(recipes["codeformer-restore"])
-    assert synced is not None and synced.is_file()
-    assert (synced.parent / "_studio_kit.py").is_file()
+    for check_id in ("codeformer-restore", "svg-vector-studio", "marigold-vision", "smoldocling-ocr"):
+        synced = sync_bundled_runner(recipes[check_id])
+        assert synced is not None and synced.is_file()
+        assert (synced.parent / "_studio_kit.py").is_file()
 
 
 def test_standalone_app_window_defaults_and_config_toggle(

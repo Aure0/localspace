@@ -1,0 +1,82 @@
+id: smoldocling-ocr
+name: IBM SmolDocling-256M OCR
+tagline: Ultra-compact 256M VLM for full pages, LaTeX math formulas, tables, code & charts (< 1 GB VRAM)
+description: >
+  IBM Research's blazingly compact 256M vision-language document model (`ds4sd/SmolDocling-256M-preview`,
+  Apache-2.0 — modern replacement for deprecated Texify!). Parses complete document pages into
+  structured DocTags & Markdown, extracts LaTeX math formulas, converts tables to OTSL, reads code
+  listings, and turns charts into data tables in under 1 GB VRAM.
+category: ocr
+icon: "▤"
+tags:
+  - ocr
+  - smoldocling
+  - ibm
+  - latex
+  - formulas
+  - tables
+  - vlm
+homepage: https://huggingface.co/ds4sd/SmolDocling-256M-preview
+repo_url: https://github.com/DS4SD/docling
+license: Apache-2.0
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 2
+  min_ram_gb: 4
+  disk_gb: 2
+  cpu_supported: true
+  cpu_fast: true
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+  extra_packages:
+    - transformers>=4.49.0
+    - accelerate>=1.0.0
+    - docling-core>=2.15.0
+    - pillow>=10.4.0
+    - gradio>=4.44.0
+  bundled_runner: ocr_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, transformers, docling_core, gradio; print('IBM SmolDocling-256M Studio ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch IBM SmolDocling-256M Document, Formula, Table & Chart VLM Studio.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - smoldocling
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7926
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

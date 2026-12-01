@@ -1,0 +1,82 @@
+id: depth-pro-studio
+name: Apple Depth Pro Metric Depth
+tagline: Sub-second absolute metric depth in real meters, lens focal length & 3D .PLY point cloud
+description: >
+  Apple Machine Learning Research's sharp monocular metric depth foundation model (`apple/DepthPro-hf`).
+  Outputs real-world distances in meters with crisp hair/foliage boundaries, estimates camera focal
+  length (35mm equivalent + field of view) even without EXIF data, and exports both 16-bit millimeter
+  depth PNGs and colorized 3D `.ply` point clouds ready for Blender or MeshLab.
+category: vision
+icon: "🗻"
+tags:
+  - vision
+  - depth
+  - metric-depth
+  - apple
+  - point-cloud
+  - 3d
+homepage: https://github.com/apple/ml-depth-pro
+repo_url: https://github.com/apple/ml-depth-pro
+license: Apple-Sample-Code
+requirements:
+  min_vram_gb: 4
+  recommended_vram_gb: 6
+  min_ram_gb: 8
+  disk_gb: 4
+  cpu_supported: true
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+  extra_packages:
+    - transformers>=4.49.0
+    - accelerate>=1.0.0
+    - opencv-python-headless>=4.10.0
+    - pillow>=10.4.0
+    - numpy>=1.26.0
+    - gradio>=4.44.0
+  bundled_runner: vision_science_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, gradio; from transformers import DepthProForDepthEstimation, DepthProImageProcessor; print('Apple Depth Pro Studio ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch Apple Depth Pro Metric Depth & 3D Point Cloud Studio.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - depth_pro
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7920
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

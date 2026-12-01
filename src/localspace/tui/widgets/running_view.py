@@ -54,6 +54,8 @@ class RunningView(Horizontal):
         super().__init__(id="running-split")
         self._supervisor = supervisor
         self._selected_id: str | None = None
+        self._list_busy: bool = False
+        self._list_pending: bool = False
 
     def compose(self) -> ComposeResult:
         list_pane = Vertical(ListView(id="running-list"), id="running-list-pane")
@@ -100,24 +102,32 @@ class RunningView(Horizontal):
             return
         if select_space_id:
             self._selected_id = select_space_id
-        self._rebuild_process_list()
+        self._list_pending = True
+        if not self._list_busy:
+            self._list_busy = True
+            self._rebuild_process_list()
 
-    @work(exclusive=True, group="running-list")
+    @work(exclusive=False, group="running-list")
     async def _rebuild_process_list(self) -> None:
-        if not self.is_mounted:
-            return
         try:
-            lv = self.query_one("#running-list", ListView)
+            while self._list_pending and self.is_mounted:
+                self._list_pending = False
+                try:
+                    lv = self.query_one("#running-list", ListView)
+                except NoMatches:
+                    return
+                procs = list(self._supervisor.processes.values())
+                rows = [_ProcessRow(mp) for mp in procs]
+                await lv.clear()
+                if rows:
+                    await lv.extend(rows)
+                if procs and (self._selected_id is None or self._selected_id not in self._supervisor.processes):
+                    self._selected_id = procs[0].space_id
+                self._render_selected_console()
         except NoMatches:
-            return
-        procs = list(self._supervisor.processes.values())
-        rows = [_ProcessRow(mp) for mp in procs]
-        await lv.clear()
-        if rows:
-            await lv.extend(rows)
-        if procs and (self._selected_id is None or self._selected_id not in self._supervisor.processes):
-            self._selected_id = procs[0].space_id
-        self._render_selected_console()
+            pass
+        finally:
+            self._list_busy = False
 
     def _render_selected_console(self) -> None:
         if not self.is_mounted:

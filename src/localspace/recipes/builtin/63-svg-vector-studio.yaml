@@ -1,0 +1,95 @@
+id: svg-vector-studio
+name: VTracer SVG Vectorizer
+tagline: Blazing-fast Rust raster-to-SVG vectorizer for logos, artwork, pixel art & photos (CPU)
+description: >
+  Convert PNG, JPG, and WebP images into crisp, infinitely scalable SVG vector paths in
+  milliseconds using VisionCortex's Rust VTracer engine — zero GPU or PyTorch required.
+  Includes 5 curated 1-click presets (Logo, Photo, Poster, Lineart, Pixel Art), all 11
+  official spline/clustering/speckle controls, native live SVG preview, and .svg export.
+category: image
+icon: "❖"
+tags:
+  - image
+  - svg
+  - vectorize
+  - vtracer
+  - logo
+  - cpu-fast
+homepage: https://www.visioncortex.org/vtracer/
+repo_url: https://github.com/visioncortex/vtracer
+license: MIT
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 0
+  min_ram_gb: 2
+  disk_gb: 0.5
+  cpu_supported: true
+  cpu_fast: true
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: false
+  extra_packages:
+    - vtracer>=0.6.11
+    - pillow>=10.4.0
+    - gradio>=4.44.0
+  bundled_runner: creative_image_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import vtracer, gradio; print('VTracer SVG Vectorizer ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: []
+    low: []
+    medium: []
+    high: []
+    ultra: []
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch VTracer SVG Vectorizer Studio with live browser SVG preview.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - vtracer
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+      working_dir: space
+      default_port: 7917
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /
+    terminal:
+      kind: native_runner
+      label: Terminal CLI
+      description: Vectorize an image directly to SVG from the terminal.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - vtracer
+        - --output-dir
+        - "{output_dir}"
+      working_dir: space
+      output_type: files
+      inputs:
+        - name: input_file
+          label: Input Image Path
+          type: file
+          required: true
+          placeholder: /path/to/logo.png
+          flag: --input

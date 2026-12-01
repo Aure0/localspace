@@ -50,6 +50,6 @@ launch:
       description: "Launch Hunyuan3D-2's interactive image-to-3D Gradio studio."
       command: ["{python}", "{repo}/gradio_app.py", "--host", "{host}", "--port", "{port}", "{tier_args}"]
       working_dir: repo
-      default_port: 7876
+      default_port: 7903
       ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
       health_path: "/"

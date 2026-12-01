@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "localspace"
-version = "0.3.1"
+version = "0.4.0"
 description = "Auto-detecting, zero-error local AI/ML launcher & Local Spaces hub in your terminal."
 readme = "README.md"
 license = { text = "MIT" }

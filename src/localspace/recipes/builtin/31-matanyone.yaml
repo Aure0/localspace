@@ -53,6 +53,6 @@ launch:
       description: "Start MatAnyone's interactive click-to-matte Gradio studio."
       command: ["{python}", "{repo}/hugging_face/app.py"]
       working_dir: repo
-      default_port: 7873
+      default_port: 7900
       ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
       health_path: "/"

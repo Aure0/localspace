@@ -1,0 +1,84 @@
+id: flux-schnell-studio
+name: FLUX.1 Schnell 8GB Studio
+tagline: 4-step photorealistic FLUX & FLUX.1-Lite studio tuned for 8 GB VRAM + 32 GB RAM
+description: >
+  Dedicated local FLUX.1 Schnell studio pre-configured for 8 GB GPUs (RTX 3070/3070 Ti/4060)
+  with 32 GB system RAM using BF16 sequential CPU offload and tiled VAE. Defaults to the
+  ungated Apache-2.0 Shuttle-3.1 Aesthetic (4-step FLUX Schnell) and Freepik FLUX.1-Lite 8B
+  models so zero HuggingFace login is required, while also supporting official FLUX.1-schnell.
+category: image
+icon: "⚡"
+tags:
+  - image
+  - flux
+  - flux-schnell
+  - 8gb-vram
+  - diffusers
+  - photorealistic
+homepage: https://blackforestlabs.ai
+repo_url: https://github.com/huggingface/diffusers
+license: Apache-2.0
+requirements:
+  min_vram_gb: 6
+  recommended_vram_gb: 8
+  min_ram_gb: 24
+  disk_gb: 26
+  cpu_supported: true
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+  extra_packages:
+    - diffusers>=0.32.0
+    - transformers>=4.46.0
+    - accelerate>=1.0.0
+    - safetensors>=0.4.5
+    - sentencepiece>=0.2.0
+    - protobuf>=4.25.0
+    - pillow>=10.4.0
+    - gradio>=4.44.0
+  bundled_runner: creative_image_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, diffusers, sentencepiece, gradio; print('FLUX.1 Schnell 8GB Studio ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch FLUX.1 Schnell & FLUX.1-Lite 8 GB Studio with automatic VRAM offload.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - flux_schnell
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7913
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

@@ -1,0 +1,80 @@
+id: grounding-dino-studio
+name: Grounding DINO Open-Vocab
+tagline: Zero-shot text-prompted object detection — type any objects, export crops & JSON
+description: >
+  IDEA Research's Grounding DINO powered natively by HuggingFace Transformers (zero custom
+  C++/CUDA compiler headaches on Windows!). Type any comma-separated objects or phrases in plain
+  English, tune Box & Text confidence thresholds, inspect labeled detections, browse auto-cropped
+  objects in a gallery, and download structured JSON coordinates.
+category: vision
+icon: "🎯"
+tags:
+  - vision
+  - detection
+  - grounding-dino
+  - zero-shot
+  - open-vocabulary
+  - transformers
+homepage: https://github.com/IDEA-Research/GroundingDINO
+repo_url: https://github.com/IDEA-Research/GroundingDINO
+license: Apache-2.0
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 4
+  min_ram_gb: 6
+  disk_gb: 2
+  cpu_supported: true
+  cpu_fast: true
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+  extra_packages:
+    - transformers>=4.46.0
+    - accelerate>=1.0.0
+    - pillow>=10.4.0
+    - gradio>=4.44.0
+  bundled_runner: vision_science_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, transformers, gradio; print('Grounding DINO Studio ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch Grounding DINO Open-Vocabulary Object Detector Studio.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - grounding_dino
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7921
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

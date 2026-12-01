@@ -1,0 +1,80 @@
+id: easyocr-studio
+name: EasyOCR 80+ Language Studio
+tagline: 80+ language scene & document OCR with multi-language picker, polygon overlay & CSV/JSON export
+description: >
+  JaidedAI's battle-tested deep-learning OCR supporting 80+ scripts including Latin, Chinese,
+  Japanese, Korean, Arabic, Cyrillic, Devanagari, and Thai. Select multiple languages at once,
+  filter by confidence score, optionally group lines into paragraphs, inspect bounding polygons,
+  and export structured CSV & JSON files.
+category: ocr
+icon: "📄"
+tags:
+  - ocr
+  - easyocr
+  - multilingual
+  - scene-text
+  - csv
+  - json
+homepage: https://www.jaided.ai/easyocr/
+repo_url: https://github.com/JaidedAI/EasyOCR
+license: Apache-2.0
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 2
+  min_ram_gb: 4
+  disk_gb: 2
+  cpu_supported: true
+  cpu_fast: true
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+  extra_packages:
+    - easyocr>=1.7.2
+    - opencv-python-headless>=4.10.0
+    - pillow>=10.4.0
+    - gradio>=4.44.0
+  bundled_runner: ocr_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import easyocr, cv2, gradio; print('EasyOCR Studio ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch EasyOCR 80+ Language Studio with polygon overlay and CSV/JSON export.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - easyocr
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7927
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

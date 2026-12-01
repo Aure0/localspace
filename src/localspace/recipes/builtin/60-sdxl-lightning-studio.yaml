@@ -1,0 +1,82 @@
+id: sdxl-lightning-studio
+name: SDXL-Lightning Studio
+tagline: ByteDance 2/4/8-step full 1024px SDXL Txt2Img & Img2Img studio (8 GB VRAM ready)
+description: >
+  Generate crisp 1024×1024 SDXL artwork in just 2, 4, or 8 steps using ByteDance's official
+  distilled SDXL-Lightning UNets with Euler Trailing scheduling, batch galleries, Img2Img
+  restyling, and FP16 model CPU offload + tiled VAE tailored for 8 GB GPUs.
+category: image
+icon: "⚡"
+tags:
+  - image
+  - sdxl
+  - lightning
+  - fast
+  - img2img
+  - diffusers
+homepage: https://huggingface.co/ByteDance/SDXL-Lightning
+repo_url: https://github.com/huggingface/diffusers
+license: OpenRAIL++
+requirements:
+  min_vram_gb: 6
+  recommended_vram_gb: 8
+  min_ram_gb: 16
+  disk_gb: 14
+  cpu_supported: true
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+  extra_packages:
+    - diffusers>=0.32.0
+    - transformers>=4.46.0
+    - accelerate>=1.0.0
+    - safetensors>=0.4.5
+    - huggingface-hub>=0.26.0
+    - pillow>=10.4.0
+    - gradio>=4.44.0
+  bundled_runner: creative_image_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, diffusers, safetensors, gradio; print('SDXL-Lightning Studio ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch SDXL-Lightning 2/4/8-Step Text-to-Image & Image-to-Image Studio.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - sdxl_lightning
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7914
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

@@ -33,7 +33,7 @@ def test_cli_list_grouped_and_filters(tmp_path: Path, monkeypatch) -> None:
     res = runner.invoke(app, ["list", "--json"])
     assert res.exit_code == 0
     items = json.loads(res.stdout)
-    assert len(items) == 55
+    assert len(items) == 75
     ids = {item["id"] for item in items}
     assert {
         "llama-cpp",
@@ -43,12 +43,17 @@ def test_cli_list_grouped_and_filters(tmp_path: Path, monkeypatch) -> None:
         "triposr",
         "docling",
         "smolagents-studio",
+        "ic-light-relight",
+        "marigold-vision",
+        "depth-pro-studio",
+        "svg-vector-studio",
+        "smoldocling-ocr",
     }.issubset(ids)
 
     res_ocr = runner.invoke(app, ["list", "--category", "ocr", "--json"])
     assert res_ocr.exit_code == 0
     ocr_items = json.loads(res_ocr.stdout)
-    assert len(ocr_items) == 5
+    assert len(ocr_items) == 10
     assert all(i["category"] == "ocr" for i in ocr_items)
 
     res_grouped = runner.invoke(app, ["list", "--grouped"])

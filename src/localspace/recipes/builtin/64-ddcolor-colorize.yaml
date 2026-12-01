@@ -1,0 +1,87 @@
+id: ddcolor-colorize
+name: DDColor Photo Colorizer
+tagline: Photorealistic B&W photo restoration & colorization (VoC classic) with Before/After slider
+description: >
+  ICCV dual-decoder neural photo colorizer from Alibaba DAMO Academy (`piddnad/DDColor`).
+  Bring vintage family portraits, historical film, and landscapes back to life with 4 official
+  HuggingFace presets (ModelScope, Artistic, Paper, Paper Tiny), Lab saturation tuning,
+  Before/After comparison slider, and zero broken `basicsr` pip dependencies.
+category: vision
+icon: "🎨"
+tags:
+  - vision
+  - colorize
+  - ddcolor
+  - photo-restore
+  - voc-classic
+  - vintage
+homepage: https://piddnad.github.io/DDColor-page/
+repo_url: https://github.com/piddnad/DDColor
+license: Apache-2.0
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 4
+  min_ram_gb: 6
+  disk_gb: 3
+  cpu_supported: true
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+    - git
+install:
+  strategy: python_git
+  python_version: "3.11"
+  git_repo: https://github.com/piddnad/DDColor.git
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+  extra_packages:
+    - timm>=1.0.0
+    - opencv-python-headless>=4.10.0
+    - pillow>=10.4.0
+    - numpy>=1.26.0
+    - huggingface-hub>=0.26.0
+    - tqdm>=4.66.0
+    - gradio>=4.44.0
+  bundled_runner: vision_science_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import sys, torch, cv2, gradio; sys.path.insert(0, '{repo}'); from ddcolor import DDColor, ColorizationPipeline; print('DDColor Studio ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch DDColor Photo Colorizer Studio with 4 official models and Before/After slider.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - ddcolor
+        - --webui
+        - --repo-dir
+        - "{repo}"
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7918
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

@@ -5,6 +5,37 @@ All notable changes to **LocalSpace** are documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/) and updates its
 documentation in [`docs/`](docs/README.md) alongside every feature, recipe, or CLI change.
 
+## [0.4.0] - 2026-12-01
+
+### Added (Expansion Wave 1: 55 → **75 Curated Local AI Spaces**)
+- **🎨 Image Gen & Editing (+8 → 15 total)** (`creative_image_runner.py` + official `IC-Light`):
+  - `instruct-pix2pix` (**InstructPix2Pix Studio**): Natural-language photo editing (`timbrooks/instruct-pix2pix` + `MagicBrush`), Text/Image CFG, sampler switcher, Before/After slider, FP16 model offload.
+  - `controlnet-studio` (**ControlNet Multi-Mode Studio**): 6 structural modes (Canny, Depth, Scribble, Lineart, SoftEdge HED, OpenPose) with live control-map preview, guidance window sliders, and switchable SD 1.5 checkpoints.
+  - `ic-light-relight` (**IC-Light AI Relighting**): Official `lllyasviel/IC-Light` upstream WebUI with declarative host/port patches and both Foreground (`webui`) and Background-Conditioned (`webui_bg`) relighting modes.
+  - `flux-schnell-studio` (**FLUX.1 Schnell 8GB Studio**): Tuned for 8 GB VRAM + 32 GB RAM via BF16 sequential CPU offload + tiled VAE; defaults to ungated Apache-2.0 `Shuttle-3.1 Aesthetic` & `FLUX.1-Lite 8B` (plus official `FLUX.1-schnell` option).
+  - `sdxl-lightning-studio` (**SDXL-Lightning Studio**): ByteDance 2/4/8-step full 1024px SDXL Txt2Img & Img2Img studio with Euler Trailing scheduling and model CPU offload.
+  - `neural-style-studio` (**Neural Style & DeepDream — VoC Classic**): Pure-PyTorch VGG19 Gatys style transfer (with YCbCr color preservation & Before/After slider) + multi-octave DeepDream feature explorer.
+  - `pbr-texture-studio` (**PBR & Seamless Texture Studio**): Circular `Conv2d` seamless tileable texture generator (with 2×2 seam preview) + Marigold v1.1 Albedo/Normal/Roughness/Metallic/Height `.zip` PBR pack extractor.
+  - `svg-vector-studio` (**VTracer SVG Vectorizer**): Rust-powered CPU raster-to-SVG studio with 5 presets, all 11 official spline/clustering parameters, and live native SVG preview.
+- **👁 Vision, Restoration & Science (+7 → 15 total)** (`vision_science_runner.py`):
+  - `ddcolor-colorize` (**DDColor Photo Colorizer**): Wraps `piddnad/DDColor` cleanly with zero external `basicsr` pip deps, 4 official HuggingFace models, Lab saturation boost, and Before/After slider.
+  - `marigold-vision` (**Marigold Dense Vision Suite**): Native Diffusers Depth v1.1 (16-bit export), Surface Normals v1.1, Intrinsic Lighting & PBR Appearance with ensemble uncertainty & optional fast TAESD VAE.
+  - `depth-pro-studio` (**Apple Depth Pro Metric Depth**): Real-world depth in meters + EXIF-free focal length (35mm eq & FOV), 16-bit millimeter PNG, and pure-NumPy colorized 3D `.ply` point cloud export.
+  - `grounding-dino-studio` (**Grounding DINO Open-Vocab**): Zero-shot text-prompted object detection via pure-PyTorch `transformers` (zero C++/CUDA builds on Windows) with auto-cropped objects gallery & JSON export.
+  - `moondream-vision` (**Moondream2 Vision AI**): 1.9B local VLM (`rev 2025-06-21`) with Captioning, Visual Q&A + Reasoning toggle, Object Detection boxes, and Point Localization crosshairs.
+  - `smolvlm2-video` (**SmolVLM2 Image & Video AI**): Compact 256M–2.2B multimodal image & video understanding with pure OpenCV uniform keyframe sampling (zero `decord` wheel headaches on Windows).
+  - `photo-denoise-deblur` (**SCUNet & SwinIR Photo Restoration**): VoC Classic blind denoising & JPEG artifact removal via Spandrel with 8 official KAIR/SwinIR weights, live download progress, and tiled 8 GB VRAM inference.
+- **📄 Docs, Math & Scientific OCR (+5 → 10 total)** (`ocr_runner.py`):
+  - `pix2text-math` (**Pix2Text Math & Doc OCR**): Open-source Mathpix alternative for equations, layouts, and tables with live Markdown/KaTeX rendering.
+  - `smoldocling-ocr` (**IBM SmolDocling-256M OCR**): Ultra-compact 256M VLM (<1 GB VRAM, Apache-2.0 — modern replacement for deprecated Texify) extracting full pages, LaTeX formulas, tables, code, and charts.
+  - `easyocr-studio` (**EasyOCR 80+ Language Studio**): Multi-language scene & document OCR with polygon overlay and CSV/JSON export.
+  - `rapidocr-studio` (**RapidOCR Ultra-Fast ONNX**): Millisecond offline PP-OCRv4 on CPU with zero PyTorch required.
+  - `trocr-handwriting` (**Microsoft TrOCR Handwriting**): Cursive/handwritten & printed OCR with automatic OpenCV horizontal-projection multi-line page segmentation.
+
+### Fixed & Hardened
+- **100% Unique Default Ports Across All 75 Spaces**: Deduplicated 13 pre-existing port overlaps across legacy Spaces (`7894`–`7906`) and assigned Wave 1 Spaces `7910`–`7929`, permanently enforced by automated CI tests.
+- **Non-Cancelling Coalesced TUI ListView Rebuilds (`app.py`, `running_view.py`)**: Replaced `@work(exclusive=True)` mid-flight cancellation on `#space-list` and `#running-list` with a busy/pending coalescing loop, preventing Textual `CancelledError` DOM-pruning races as the catalog scales to 75–105+ Spaces.
+
 ## [0.3.1] - 2026-12-01
 
 ### Fixed

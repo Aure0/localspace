@@ -13,6 +13,14 @@ from localspace.tui.screens import HelpModal, SpaceSettingsModal
 from localspace.tui.widgets import CategoryRail
 
 
+async def _settle(pilot, app: LocalSpaceApp) -> None:
+    await pilot.pause(0.1)
+    for _ in range(40):
+        if not app._space_list_busy and not app._space_list_pending:
+            break
+        await pilot.pause(0.05)
+
+
 @pytest.mark.asyncio
 async def test_tui_3pane_catalog_categories_favorites_settings_and_tabs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -20,11 +28,11 @@ async def test_tui_3pane_catalog_categories_favorites_settings_and_tabs(
     monkeypatch.setenv("LOCALSPACE_HOME", str(tmp_path / "home"))
     app = LocalSpaceApp()
     async with app.run_test(size=(140, 40)) as pilot:
-        await pilot.pause(0.25)
+        await _settle(pilot, app)
 
-        # All 55 curated Spaces appear in the catalog ListView
+        # All 75 curated Spaces appear in the catalog ListView
         lv = app.query_one("#space-list", ListView)
-        assert len(lv.children) == 55
+        assert len(lv.children) == 75
 
         # Category Rail lists 3 special filters + 9 categories = 12 rows
         rail = app.query_one("#category-rail", CategoryRail)
@@ -32,36 +40,36 @@ async def test_tui_3pane_catalog_categories_favorites_settings_and_tabs(
 
         # Switch category via CategoryRail -> LLMs & Chat (index 3)
         rail.index = 3
-        await pilot.pause(0.15)
+        await _settle(pilot, app)
         assert len(lv.children) == 6
 
         # Switch category -> Docs & OCR (index 10)
         rail.index = 10
-        await pilot.pause(0.15)
-        assert len(lv.children) == 5
+        await _settle(pilot, app)
+        assert len(lv.children) == 10
 
         # Back to All Spaces (index 0)
         rail.index = 0
-        await pilot.pause(0.15)
-        assert len(lv.children) == 55
+        await _settle(pilot, app)
+        assert len(lv.children) == 75
 
         # Toggle Favorite via 'f' shortcut and verify Favorites rail filter shows 1 Space
         await pilot.press("f")
-        await pilot.pause(0.15)
+        await _settle(pilot, app)
         rail.index = 1  # ★ Favorites
-        await pilot.pause(0.15)
+        await _settle(pilot, app)
         assert len(lv.children) == 1
 
         # Back to All Spaces and test Fit Filter
         rail.index = 0
-        await pilot.pause(0.15)
+        await _settle(pilot, app)
         fit_sel = app.query_one("#fit-filter", Select)
         fit_sel.value = "cpu_friendly"
-        await pilot.pause(0.15)
-        assert 15 <= len(lv.children) < 55
+        await _settle(pilot, app)
+        assert 20 <= len(lv.children) < 75
         fit_sel.value = "all"
-        await pilot.pause(0.15)
-        assert len(lv.children) == 55
+        await _settle(pilot, app)
+        assert len(lv.children) == 75
 
         # Open Per-Space Settings Modal via 's', set custom port + extra args + save profile
         await pilot.press("s")

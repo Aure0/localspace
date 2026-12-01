@@ -56,9 +56,9 @@ def _fake_rtx_profile() -> SystemProfile:
     )
 
 
-def test_55_builtin_recipes_across_all_9_categories() -> None:
+def test_75_builtin_recipes_across_all_9_categories() -> None:
     recipes = load_all_recipes()
-    assert len(recipes) >= 55
+    assert len(recipes) >= 75
     cats_present = {r.category for r in recipes.values()}
     assert cats_present == set(CATEGORY_ORDER)
     assert set(CATEGORY_META.keys()) == set(CATEGORY_ORDER)

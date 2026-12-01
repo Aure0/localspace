@@ -132,6 +132,9 @@ class LocalSpaceApp(App[None]):
         self._sort_by: str = self._config.default_sort
         self._selected_space_id: str | None = next(iter(self._recipes.keys()), None)
         self._rail_syncing: bool = False
+        self._space_list_busy: bool = False
+        self._space_list_pending: bool = False
+        self._space_list_preserve: bool = False
 
     def _rebuild_caches(self) -> None:
         """Refresh in-memory state, per-Space compute plans, compatibility, and search index."""
@@ -365,49 +368,61 @@ class LocalSpaceApp(App[None]):
     def _populate_space_list(self, preserve_selection: bool = False) -> None:
         if not self.is_mounted:
             return
-        self._rebuild_space_list(preserve_selection=preserve_selection)
+        self._space_list_pending = True
+        self._space_list_preserve = self._space_list_preserve or preserve_selection
+        if not self._space_list_busy:
+            self._space_list_busy = True
+            self._rebuild_space_list()
 
-    @work(exclusive=True, group="space-list")
-    async def _rebuild_space_list(self, preserve_selection: bool = False) -> None:
-        if not self.is_mounted:
-            return
-        lv = self.query_one("#space-list", ListView)
-        items = self._filtered_recipes()
-        pane = self.query_one("#space-list-pane", Vertical)
-        pane.border_title = self._active_category_label()
-        pane.border_subtitle = f"{len(items)} shown"
+    @work(exclusive=False, group="space-list")
+    async def _rebuild_space_list(self) -> None:
+        try:
+            while self._space_list_pending and self.is_mounted:
+                self._space_list_pending = False
+                preserve_selection = self._space_list_preserve
+                self._space_list_preserve = False
 
-        favs = self._config.favorite_ids()
-        selected_idx = 0
-        widgets: list[SpaceListItem] = []
-        for idx, rec in enumerate(items):
-            st = self._states.get(rec.id) or load_space_state(rec.id)
-            compat = self._compats[rec.id]
-            ss = self._config.get_space_settings(rec.id)
-            widgets.append(
-                SpaceListItem(
-                    recipe=rec,
-                    state=st,
-                    compat=compat,
-                    is_running=self._supervisor.is_running(rec.id),
-                    is_favorite=(rec.id in favs),
-                    has_custom_settings=ss.has_overrides(),
-                )
-            )
-            if preserve_selection and rec.id == self._selected_space_id:
-                selected_idx = idx
+                lv = self.query_one("#space-list", ListView)
+                items = self._filtered_recipes()
+                pane = self.query_one("#space-list-pane", Vertical)
+                pane.border_title = self._active_category_label()
+                pane.border_subtitle = f"{len(items)} shown"
 
-        await lv.clear()
-        if widgets:
-            await lv.extend(widgets)
-            lv.index = selected_idx
-            self._selected_space_id = items[selected_idx].id
-            self._show_selected_detail()
-        else:
-            self._selected_space_id = None
-            self.query_one(SpaceDetailPanel).show_empty(
-                "No Spaces match your current filter. Clear search, change Fit filter, or pick another category."
-            )
+                favs = self._config.favorite_ids()
+                selected_idx = 0
+                widgets: list[SpaceListItem] = []
+                for idx, rec in enumerate(items):
+                    st = self._states.get(rec.id) or load_space_state(rec.id)
+                    compat = self._compats[rec.id]
+                    ss = self._config.get_space_settings(rec.id)
+                    widgets.append(
+                        SpaceListItem(
+                            recipe=rec,
+                            state=st,
+                            compat=compat,
+                            is_running=self._supervisor.is_running(rec.id),
+                            is_favorite=(rec.id in favs),
+                            has_custom_settings=ss.has_overrides(),
+                        )
+                    )
+                    if preserve_selection and rec.id == self._selected_space_id:
+                        selected_idx = idx
+
+                await lv.clear()
+                if widgets:
+                    await lv.extend(widgets)
+                    lv.index = selected_idx
+                    self._selected_space_id = items[selected_idx].id
+                    self._show_selected_detail()
+                else:
+                    self._selected_space_id = None
+                    self.query_one(SpaceDetailPanel).show_empty(
+                        "No Spaces match your current filter. Clear search, change Fit filter, or pick another category."
+                    )
+        except NoMatches:
+            pass
+        finally:
+            self._space_list_busy = False
 
     def _show_selected_detail(self) -> None:
         if not self._selected_space_id or self._selected_space_id not in self._recipes:

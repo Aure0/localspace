@@ -52,6 +52,6 @@ launch:
       description: "Launch Stable Diffusion WebUI Forge in your browser."
       command: ["{python}", "{repo}/launch.py", "--server-name", "{host}", "--port", "{port}", "--skip-install", "{tier_args}"]
       working_dir: repo
-      default_port: 7865
+      default_port: 7895
       ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
       health_path: "/"

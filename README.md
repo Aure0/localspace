@@ -2,20 +2,20 @@
 
 # ✦ LocalSpace
 
-**55 open-source local AI & ML Spaces — auto-detected, zero-error installed, deeply customizable, and launched directly from your terminal.**
+**75 open-source local AI & ML Spaces — auto-detected, zero-error installed, deeply customizable, and launched directly from your terminal.**
 
 [![CI](https://github.com/Aure0/localspace/actions/workflows/ci.yml/badge.svg)](https://github.com/Aure0/localspace/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-0.3.1-7aa2f7.svg)](CHANGELOG.md)
-[![Spaces](https://img.shields.io/badge/curated%20spaces-55%20across%209%20categories-9ece6a.svg)](docs/spaces-catalog.md)
+[![Version](https://img.shields.io/badge/version-0.4.0-7aa2f7.svg)](CHANGELOG.md)
+[![Spaces](https://img.shields.io/badge/curated%20spaces-75%20across%209%20categories-9ece6a.svg)](docs/spaces-catalog.md)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-7aa2f7.svg)](https://www.python.org/downloads/)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows-9ece6a.svg)](#installation)
 [![License: MIT](https://img.shields.io/badge/license-MIT-bb9af7.svg)](LICENSE)
 
 *Think of **LocalSpace** as the AI/ML auto-installer power of **Visions of Chaos** combined with a local, open-source **HuggingFace Spaces** hub — wrapped in a fast, accessible, modern terminal interface.*
 
-![LocalSpace v0.3.1 3-Pane Interactive TUI Hub](docs/assets/tui-spaces.png)
+![LocalSpace v0.4.0 3-Pane Interactive TUI Hub](docs/assets/tui-spaces.png)
 
-[Installation](#installation) · [Quick Start](#quick-start) · [55 Spaces (9 Categories)](#55-curated-local-ai-spaces-9-categories) · [Settings & Profiles](docs/settings.md) · [Troubleshooting](#troubleshooting) · [Full Documentation](docs/README.md)
+[Installation](#installation) · [Quick Start](#quick-start) · [75 Spaces (9 Categories)](#75-curated-local-ai-spaces-9-categories) · [Settings & Profiles](docs/settings.md) · [Troubleshooting](#troubleshooting) · [Full Documentation](docs/README.md)
 
 </div>
 
@@ -29,7 +29,7 @@ Installing open-source AI/ML projects locally usually means juggling mismatched 
 
 - **🔍 Deep Hardware & Version Auto-Detection** — Parallel hardware probing (~25 ms) detects OS, architecture, CPU (AVX2 / AVX-512), RAM, free disk, NVIDIA GPUs via `nvidia-smi`, VRAM, GPU compute capability (`sm_61` through Blackwell `sm_120`), driver max CUDA version, and toolchain (`uv`, `git`, `ffmpeg`).
 - **🛡️ Zero-Error Isolated Environments** — Uses [`uv`](https://docs.astral.sh/uv/) to download the exact required standalone Python version (`3.10` / `3.11` / `3.12`) per Space, installs and constraint-locks hardware-matched PyTorch (`cu128`..`cu118`/`cpu`) and ONNX Runtime wheels first, strips conflicting pins from upstream `requirements.txt`, applies declarative auto-patches, supports single-binary prebuilt GitHub releases (`llama.cpp`, `KoboldCpp`), and auto-fetches static portable `ffmpeg` with zero `sudo`/Admin rights.
-- **📚 55 Curated Local AI Spaces across 9 Categories** — Consumer-hardware-friendly picks spanning **LLMs & Chat**, **Image Gen**, **Vision & Edit**, **Video & Motion**, **Speech & Voice**, **Audio & Music**, **3D Generation**, **Docs & OCR**, and **Agents & RAG** — over 20 run smoothly even on CPU-only laptops!
+- **📚 75 Curated Local AI Spaces across 9 Categories** — Consumer-hardware-friendly picks (explicitly tuned for **8 GB VRAM + 32 GB RAM** GPUs & CPU laptops) spanning **LLMs & Chat**, **Image Gen**, **Vision & Edit**, **Video & Motion**, **Speech & Voice**, **Audio & Music**, **3D Generation**, **Docs & OCR**, and **Agents & RAG** — **74 of 75** launch full standalone desktop Studio WebUIs with unique default ports!
 - **🎛️ Full Global + Per-Space Settings & Launch Profiles (Zero Code Edits)** — Dedicated **Settings Tab (`5`)**, **Per-Space Settings Modal (`s`)**, and **`localspace config` CLI** let you customize ports, bind hosts, compute backend, VRAM tier, pinned models, extra CLI flags, custom env vars, Python/Git/pip overrides, HuggingFace mirrors/tokens, custom storage folders, named **Launch Profiles** (`Fast Draft`, `High Quality`, `CPU Safe`), and 1-click **Fork to Custom YAML**.
 - **🖥️ 3-Pane Terminal-First UX + Accessibility** — Browse by **Category Rail** (`All Spaces`, `★ Favorites`, `✓ Installed`, + 9 categories), filter by **Hardware Fit**, sort instantly, preview TrueColor images & WAV waveforms right in the terminal, and switch themes (`t`) between **Tokyo Night**, **Catppuccin Mocha**, and **High Contrast (WCAG AAA)**.
 
@@ -47,7 +47,7 @@ Installing open-source AI/ML projects locally usually means juggling mismatched 
 |---|---|
 | **OS** | Linux (`x86_64` / `arm64`) or Windows 10 / 11 (`x64`) |
 | **Python** | Python **3.10+** (only needed to run LocalSpace itself; `uv` auto-downloads standalone Python versions for every AI Space!) |
-| **Git** | Required for Git-based AI Spaces (`ComfyUI`, `Fooocus`, `SD WebUI Forge`, `WanGP`, `TripoSR`, etc.) |
+| **Git** | Required for Git-based AI Spaces (`ComfyUI`, `Fooocus`, `SD WebUI Forge`, `IC-Light`, `DDColor`, `WanGP`, `TripoSR`, etc.) |
 | **NVIDIA GPU (Optional)** | Standard up-to-date NVIDIA GPU driver. **No full CUDA Toolkit (`nvcc`), Docker, Node.js, or Visual Studio C++ Build Tools required** — LocalSpace fetches prebuilt CUDA wheels & runtime libraries automatically. CPU-only systems work out of the box too! |
 | **`uv` & `ffmpeg`** | Auto-bootstrapped into `~/.localspace/bin/` on demand with zero `sudo`/Admin rights. |
 
@@ -146,7 +146,7 @@ localspace tui --cpu
 # 1. Inspect detected hardware, NVIDIA driver, CUDA wheel match & tools
 localspace doctor
 
-# 2. Browse all 55 curated Spaces grouped by category, or filter by fit/category/favorites
+# 2. Browse all 75 curated Spaces grouped by category, or filter by fit/category/favorites
 localspace list --grouped
 localspace list --category ocr
 localspace list --fit cpu_friendly --sort name
@@ -159,8 +159,8 @@ localspace config space set comfyui extra_args "--preview-method auto"
 localspace config profile save llama-cpp "Fast Draft" --vram-tier low --args "--ctx-size 4096"
 
 # 4. Install & run any Space cleanly in its own isolated environment
-localspace install markitdown
-localspace run markitdown --arg input_file=./report.pdf
+localspace install svg-vector-studio
+localspace run svg-vector-studio
 localspace run llama-cpp --profile "Fast Draft"
 
 # 5. Manage local model weights & fork/import YAML recipes
@@ -187,21 +187,21 @@ localspace recipes add https://example.com/my-space.yaml
 
 ---
 
-## 🚀 55 Curated Local AI Spaces (9 Categories)
+## 🚀 75 Curated Local AI Spaces (9 Categories)
 
 | Category | Count | Included Local AI Spaces |
 |---|---:|---|
 | 💬 **LLMs & Chat** (`llm`) | 6 | `llama-cpp` · `koboldcpp` · `text-generation-webui` · `open-webui` · `aider-chat` · `transformers-chat` |
-| 🎨 **Image Gen** (`image`) | 7 | `comfyui` · `fooocus` · `sd-webui-forge` · `sdnext` · `invokeai` · `diffusers-studio` · `illusion-diffusion` |
-| 👁 **Vision & Edit** (`vision`) | 8 | `upscale-cutout` · `iopaint` · `depth-anything-v2` · `sam2-studio` · `florence2-vision` · `clip-interrogator` · `codeformer-restore` · `yolo-vision` |
+| 🎨 **Image Gen** (`image`) | 15 | `comfyui` · `fooocus` · `sd-webui-forge` · `sdnext` · `invokeai` · `diffusers-studio` · `illusion-diffusion` · `instruct-pix2pix` · `controlnet-studio` · `ic-light-relight` · `flux-schnell-studio` · `sdxl-lightning-studio` · `neural-style-studio` · `pbr-texture-studio` · `svg-vector-studio` |
+| 👁 **Vision & Edit** (`vision`) | 15 | `upscale-cutout` · `iopaint` · `depth-anything-v2` · `sam2-studio` · `florence2-vision` · `clip-interrogator` · `codeformer-restore` · `yolo-vision` · `ddcolor-colorize` · `marigold-vision` · `depth-pro-studio` · `grounding-dino-studio` · `moondream-vision` · `smolvlm2-video` · `photo-denoise-deblur` |
 | 🎬 **Video & Motion** (`video`) | 6 | `liveportrait` · `wangp` · `framepack` · `ltx-video` · `matanyone` · `rife-interpolate` |
 | 🎙 **Speech & Voice** (`speech`) | 7 | `faster-whisper` · `kokoro-tts` · `f5-tts` · `chatterbox-tts` · `piper-tts` · `whisperx` · `dia-dialogue` |
 | 🎵 **Audio & Music** (`audio`) | 6 | `ace-step` · `demucs` · `musicgen-studio` · `audio-separator` · `deepfilternet` · `bark-audio` |
 | 🧊 **3D Generation** (`3d`) | 5 | `triposr` · `hunyuan3d-2` · `trellis-3d` · `dust3r` · `stable-fast-3d` |
-| 📄 **Docs & OCR** (`ocr`) | 5 | `docling` · `marker-pdf` · `surya-ocr` · `paddleocr-studio` · `markitdown` |
+| 📄 **Docs & OCR** (`ocr`) | 10 | `docling` · `marker-pdf` · `surya-ocr` · `paddleocr-studio` · `markitdown` · `pix2text-math` · `smoldocling-ocr` · `easyocr-studio` · `rapidocr-studio` · `trocr-handwriting` |
 | 🤖 **Agents & RAG** (`agents`) | 5 | `smolagents-studio` · `kotaemon-rag` · `browser-use` · `open-interpreter` · `local-deep-research` |
 
-👉 See **[`docs/spaces-catalog.md`](docs/spaces-catalog.md)** for the full table of all **55 Spaces** with VRAM/RAM requirements, CPU speed badges, install strategies, and launch modes — and **[`docs/settings.md`](docs/settings.md)** for customizing every Space & creating Launch Profiles!
+👉 See **[`docs/spaces-catalog.md`](docs/spaces-catalog.md)** for the full table of all **75 Spaces** with VRAM/RAM requirements, CPU speed badges, unique default ports, install strategies, and launch modes — and **[`docs/settings.md`](docs/settings.md)** for customizing every Space & creating Launch Profiles!
 
 ---
 

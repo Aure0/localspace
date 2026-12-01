@@ -89,7 +89,7 @@ launch:
       - '{output_dir}'
       - '{tier_args}'
       working_dir: space
-      default_port: 7875
+      default_port: 7902
       ready_pattern: Running on local URL|Studio server ready
       health_path: /
     terminal:

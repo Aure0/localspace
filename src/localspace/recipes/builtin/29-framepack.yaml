@@ -49,7 +49,7 @@ launch:
       description: "Launch FramePack Gradio studio for long-form image-to-video."
       command: ["{python}", "{repo}/demo_gradio.py", "--server", "{host}", "--port", "{port}"]
       working_dir: repo
-      default_port: 7871
+      default_port: 7899
       ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
       health_path: "/"
     webui_f1:

@@ -51,6 +51,6 @@ launch:
       description: "Start Kotaemon's document Q&A and citation workspace."
       command: ["{python}", "{repo}/app.py"]
       working_dir: repo
-      default_port: 7880
+      default_port: 7906
       ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
       health_path: "/"

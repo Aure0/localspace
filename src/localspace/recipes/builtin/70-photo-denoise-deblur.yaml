@@ -1,0 +1,84 @@
+id: photo-denoise-deblur
+name: SCUNet & SwinIR Photo Restoration
+tagline: Blind denoising & JPEG artifact removal (VoC classic) with 8 official KAIR/SwinIR models
+description: >
+  Clean up noisy low-light ISO photography, old digital camera grain, and heavy JPEG compression
+  blocks using 8 official SCUNet (KAIR) and SwinIR-M checkpoints loaded natively via Spandrel —
+  zero `basicsr` compilation errors! Includes live weight download progress, tiled inference
+  for 8 GB GPUs, blend strength slider, unsharp polish, and Before/After slider.
+category: vision
+icon: "✨"
+tags:
+  - vision
+  - denoise
+  - deblur
+  - jpeg-removal
+  - scunet
+  - swinir
+  - voc-classic
+homepage: https://github.com/cszn/SCUNet
+repo_url: https://github.com/chaiNNer-org/spandrel
+license: Apache-2.0
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 4
+  min_ram_gb: 6
+  disk_gb: 2
+  cpu_supported: true
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+  extra_packages:
+    - spandrel>=0.4.0
+    - opencv-python-headless>=4.10.0
+    - pillow>=10.4.0
+    - numpy>=1.26.0
+    - gradio>=4.44.0
+  bundled_runner: vision_science_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, spandrel, cv2, gradio; print('SCUNet & SwinIR Photo Restoration ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch SCUNet & SwinIR Photo Restoration Studio with Before/After slider.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - photo_restore
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --models-dir
+        - "{models_dir}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7924
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

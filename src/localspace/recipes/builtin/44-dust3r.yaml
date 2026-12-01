@@ -50,6 +50,6 @@ launch:
       description: "Launch DUSt3R's multi-view photo-to-3D Gradio studio."
       command: ["{python}", "{repo}/demo.py", "--model_name", "naver/DUSt3R_ViTLarge_BaseDecoder_512_dpt", "--server_name", "{host}", "--server_port", "{port}", "{tier_args}"]
       working_dir: repo
-      default_port: 7878
+      default_port: 7905
       ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
       health_path: "/"

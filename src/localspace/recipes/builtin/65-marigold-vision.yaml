@@ -1,0 +1,83 @@
+id: marigold-vision
+name: Marigold Dense Vision Suite
+tagline: CVPR Best Paper diffusion Depth v1.1, Surface Normals v1.1 & Intrinsic PBR decomposition
+description: >
+  ETH Zurich's acclaimed Marigold v1.1 diffusion vision suite powered natively by Diffusers.
+  Switch effortlessly between Affine-Invariant Depth (with 16-bit PNG export), Surface Normals,
+  Intrinsic Lighting (Albedo / Shading / Residual), and Intrinsic Appearance (Albedo / Roughness /
+  Metallicity), complete with ensemble uncertainty maps and FP16 CPU offload for 8 GB GPUs.
+category: vision
+icon: "◈"
+tags:
+  - vision
+  - depth
+  - normals
+  - intrinsics
+  - marigold
+  - diffusers
+homepage: https://marigoldmonodepth.github.io/
+repo_url: https://github.com/prs-eth/Marigold
+license: Apache-2.0
+requirements:
+  min_vram_gb: 4
+  recommended_vram_gb: 6
+  min_ram_gb: 8
+  disk_gb: 6
+  cpu_supported: true
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+  extra_packages:
+    - diffusers>=0.32.0
+    - transformers>=4.46.0
+    - accelerate>=1.0.0
+    - safetensors>=0.4.5
+    - matplotlib>=3.9.0
+    - pillow>=10.4.0
+    - gradio>=4.44.0
+  bundled_runner: vision_science_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, diffusers, gradio; from diffusers import MarigoldDepthPipeline, MarigoldNormalsPipeline, MarigoldIntrinsicsPipeline; print('Marigold Suite ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch Marigold Dense Vision Suite (Depth v1.1, Normals v1.1, Intrinsics).
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - marigold
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7919
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

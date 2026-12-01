@@ -49,6 +49,6 @@ launch:
       description: "Start SD.Next locally with automatic VRAM management."
       command: ["{python}", "{repo}/launch.py", "--server-name", "{host}", "--port", "{port}", "--skip-requirements", "--skip-extensions", "{tier_args}"]
       working_dir: repo
-      default_port: 7866
+      default_port: 7897
       ready_pattern: "Running on local URL|127\\.0\\.0\\.1|Startup time"
       health_path: "/"

@@ -1,0 +1,83 @@
+id: pbr-texture-studio
+name: PBR & Seamless Texture Studio
+tagline: Generate seamless tileable 3D textures + extract Albedo, Normal, Roughness & Metallic maps
+description: >
+  Complete game-dev & 3D artist material studio! Tab 1 patches Conv2d layers with circular
+  padding for mathematically seamless tileable textures (with instant 2×2 seam verification).
+  Tab 2 extracts full PBR material packs (Albedo, Normal, Roughness, Metallicity & Height)
+  via Marigold v1.1 and exports a single ready-to-import .zip for Blender, Unreal, or Unity.
+category: image
+icon: "◈"
+tags:
+  - image
+  - pbr
+  - texture
+  - seamless
+  - 3d-materials
+  - gamedev
+homepage: https://github.com/huggingface/diffusers
+repo_url: https://github.com/huggingface/diffusers
+license: Apache-2.0
+requirements:
+  min_vram_gb: 4
+  recommended_vram_gb: 8
+  min_ram_gb: 12
+  disk_gb: 10
+  cpu_supported: true
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+  extra_packages:
+    - diffusers>=0.32.0
+    - transformers>=4.46.0
+    - accelerate>=1.0.0
+    - safetensors>=0.4.5
+    - pillow>=10.4.0
+    - numpy>=1.26.0
+    - gradio>=4.44.0
+  bundled_runner: creative_image_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, diffusers, gradio; print('PBR & Seamless Texture Studio ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch Seamless Texture Generator & Marigold PBR Map Extractor Studio.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - pbr_texture
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7916
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /
