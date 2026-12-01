@@ -1,0 +1,91 @@
+id: tangoflux-sfx
+name: TangoFlux Ultra-Fast 44.1kHz SFX
+tagline: Crisp ungated 44.1 kHz stereo rectified-flow sound effects up to 30s in ~3 seconds
+description: >
+  DeCLaRe Lab's ultra-fast rectified-flow audio generator (`declare-lab/TangoFlux`). Synthesizes
+  studio-grade 44.1 kHz stereo game SFX, foley, impacts, ambience, and sci-fi sounds up to 30
+  seconds in ~3 seconds on an RTX 3070 Ti (8 GB VRAM) — 100% ungated with its own bundled VAE.
+category: audio
+icon: "⚡"
+tags:
+  - audio
+  - sfx
+  - foley
+  - tangoflux
+  - flow-matching
+  - 44khz
+homepage: https://tangoflux.github.io/
+repo_url: https://github.com/declare-lab/TangoFlux
+license: CC-BY-NC-SA-4.0
+requirements:
+  min_vram_gb: 4
+  recommended_vram_gb: 8
+  min_ram_gb: 10
+  disk_gb: 5
+  cpu_supported: true
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+    - git
+install:
+  strategy: python_git
+  python_version: "3.11"
+  git_repo: https://github.com/declare-lab/TangoFlux.git
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchaudio
+  editable_no_deps: true
+  extra_packages:
+    - diffusers>=0.32.0
+    - transformers>=4.46.0
+    - accelerate>=1.0.0
+    - safetensors>=0.4.5
+    - soundfile>=0.12.1
+    - librosa>=0.10.2
+    - einops>=0.8.0
+    - datasets>=2.21.0
+    - pyyaml>=6.0.2
+    - huggingface-hub>=0.26.0
+    - gradio>=4.44.0
+  bundled_runner: audio_music_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import sys, torch, diffusers, gradio; sys.path.insert(0, '{repo}'); from tangoflux import TangoFluxInference; print('TangoFlux Studio ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch TangoFlux Ultra-Fast 44.1 kHz Stereo SFX Studio.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - tangoflux
+        - --webui
+        - --repo-dir
+        - "{repo}"
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7940
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

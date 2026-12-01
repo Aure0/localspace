@@ -1,0 +1,87 @@
+id: seed-vc-studio
+name: Seed-VC Zero-Shot Voice & Singing
+tagline: Convert speech OR singing voice from a 1–10s reference clip — zero training required
+description: >
+  Official upstream WebUI for Plachtaa/seed-vc (V1 Voice + Singing Voice Conversion AND V2
+  Voice + Style Conversion). Drop any 1-to-10 second reference clip and convert speech or
+  singing vocals immediately with automatic F0 pitch shifting, diffusion steps, and inference
+  CFG — zero RVC training needed and comfortable in 6–8 GB VRAM.
+category: speech
+icon: "🎤"
+tags:
+  - speech
+  - voice-conversion
+  - singing
+  - zero-shot
+  - seed-vc
+  - audio
+homepage: https://github.com/Plachtaa/seed-vc
+repo_url: https://github.com/Plachtaa/seed-vc
+license: GPL-3.0
+requirements:
+  min_vram_gb: 4
+  recommended_vram_gb: 8
+  min_ram_gb: 12
+  disk_gb: 6
+  cpu_supported: true
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+    - git
+    - ffmpeg
+install:
+  strategy: python_git
+  python_version: "3.10"
+  git_repo: https://github.com/Plachtaa/seed-vc.git
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+    - torchaudio
+  requirements_files:
+    - requirements.txt
+  skip_packages:
+    - torch
+    - torchvision
+    - torchaudio
+    - sounddevice
+    - FreeSimpleGUI
+  patches:
+    - description: Bind Seed-VC Gradio WebUI to LocalSpace host & port
+      kind: replace_text
+      target: app.py
+      pattern: "demo.launch()"
+      replacement: "demo.launch(server_name=__import__('os').environ.get('LOCALSPACE_HOST', '127.0.0.1'), server_port=int(__import__('os').environ.get('LOCALSPACE_PORT', '7931')))"
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, librosa, gradio; print('Seed-VC ready · CUDA:', torch.cuda.is_available())"
+models: []
+launch:
+  default_mode: webui
+  env:
+    LOCALSPACE_HOST: "{host}"
+    LOCALSPACE_PORT: "{port}"
+  tier_args:
+    cpu: []
+    low: []
+    medium: []
+    high: []
+    ultra: []
+  modes:
+    webui:
+      kind: webui
+      label: Launch Seed-VC WebUI
+      description: Launch Seed-VC V1 (Voice & Singing) + V2 (Voice & Style) official Gradio WebUI.
+      command:
+        - "{python}"
+        - app.py
+        - --enable-v1
+        - --enable-v2
+      working_dir: repo
+      default_port: 7931
+      ready_pattern: Running on local URL|127\.0\.0\.1
+      health_path: /

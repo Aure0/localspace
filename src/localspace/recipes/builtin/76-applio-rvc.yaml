@@ -1,0 +1,86 @@
+id: applio-rvc
+name: Applio RVC Voice Conversion
+tagline: Official flagship RVC WebUI for voice conversion, RMVPE/FCPE pitch extraction & training
+description: >
+  Official upstream WebUI for IAHispano/Applio — the gold-standard Retrieval-based Voice
+  Conversion (RVC) suite. Convert speech or singing vocals using community voice models with
+  RMVPE / FCPE pitch extractors, FAISS index blending, TTS-to-RVC pipelines, audio effects,
+  and full custom voice model training on 6–8 GB GPUs.
+category: speech
+icon: "🎙"
+tags:
+  - speech
+  - rvc
+  - voice-conversion
+  - applio
+  - singing
+  - training
+homepage: https://applio.org/
+repo_url: https://github.com/IAHispano/Applio
+license: MIT
+requirements:
+  min_vram_gb: 4
+  recommended_vram_gb: 8
+  min_ram_gb: 12
+  disk_gb: 8
+  cpu_supported: true
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+    - git
+    - ffmpeg
+install:
+  strategy: python_git
+  python_version: "3.11"
+  git_repo: https://github.com/IAHispano/Applio.git
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchaudio
+  onnxruntime_required: true
+  requirements_files:
+    - requirements.txt
+  skip_packages:
+    - torch
+    - torchvision
+    - torchaudio
+    - onnxruntime
+    - onnxruntime-gpu
+    - nvidia-cublas-cu12
+    - nvidia-cuda-runtime-cu12
+    - nvidia-cudnn-cu12
+    - nvidia-cufft-cu12
+    - sounddevice
+    - pypresence
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, librosa, faiss, gradio; print('Applio RVC ready · CUDA:', torch.cuda.is_available())"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: []
+    low: []
+    medium: []
+    high: []
+    ultra: []
+  modes:
+    webui:
+      kind: webui
+      label: Launch Applio WebUI
+      description: Launch the official Applio RVC Voice Conversion & Training WebUI.
+      command:
+        - "{python}"
+        - app.py
+        - --server-name
+        - "{host}"
+        - --port
+        - "{port}"
+      working_dir: repo
+      default_port: 7930
+      ready_pattern: Running on local URL|127\.0\.0\.1
+      health_path: /

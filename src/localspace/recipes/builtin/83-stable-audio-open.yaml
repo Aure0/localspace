@@ -1,0 +1,83 @@
+id: stable-audio-open
+name: Stable Audio Open 1.0 Studio
+tagline: Up to 47s 44.1 kHz stereo music loops, soundscapes & SFX on 8 GB VRAM
+description: >
+  Stability AI's flagship open-weights stereo audio diffusion studio powered natively by
+  Diffusers (`StableAudioPipeline`). Generate up to 47 seconds of crisp 44.1 kHz stereo music,
+  drum loops, cinematic ambience, and sound effects with negative prompt, CFG, and FP16 model
+  CPU offload. (Accept Stability AI's free HuggingFace license and set your HF Token in Tab 5.)
+category: audio
+icon: "🎵"
+tags:
+  - audio
+  - music
+  - sfx
+  - stable-audio
+  - stereo
+  - diffusers
+homepage: https://huggingface.co/stabilityai/stable-audio-open-1.0
+repo_url: https://github.com/Stability-AI/stable-audio-tools
+license: Stability-AI-Community
+requirements:
+  min_vram_gb: 6
+  recommended_vram_gb: 8
+  min_ram_gb: 12
+  disk_gb: 8
+  cpu_supported: true
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchaudio
+  extra_packages:
+    - diffusers>=0.32.0
+    - transformers>=4.46.0
+    - accelerate>=1.0.0
+    - torchsde>=0.2.6
+    - soundfile>=0.12.1
+    - safetensors>=0.4.5
+    - gradio>=4.44.0
+  bundled_runner: audio_music_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, diffusers, torchsde, gradio; from diffusers import StableAudioPipeline; print('Stable Audio Open Studio ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch Stable Audio Open 1.0 44.1 kHz Stereo Music & Soundscape Studio.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - stable_audio
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7937
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

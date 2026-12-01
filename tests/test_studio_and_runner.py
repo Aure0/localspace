@@ -25,14 +25,14 @@ from localspace.tui.app import LocalSpaceApp
 from localspace.tui.screens.runner_modal import RunnerModal
 
 
-def test_all_75_spaces_have_studio_defaults_unique_ports_and_valid_bundled_runners(
+def test_all_90_spaces_have_studio_defaults_unique_ports_and_valid_bundled_runners(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import py_compile
 
     monkeypatch.setenv("LOCALSPACE_HOME", str(tmp_path / "home"))
     recipes = load_all_recipes()
-    assert len(recipes) == 75
+    assert len(recipes) == 90
 
     webui_defaults = 0
     seen_ports: dict[int, str] = {}
@@ -59,10 +59,10 @@ def test_all_75_spaces_have_studio_defaults_unique_ports_and_valid_bundled_runne
                     pkg.lower().startswith("gradio") for pkg in rec.install.extra_packages
                 ), f"{rid} Studio WebUI must declare gradio in extra_packages"
 
-    # 74 Spaces launch full Studios by default (+ llama-cpp with native_chat & webui)
-    assert webui_defaults == 74
+    # 89 Spaces launch full Studios by default (+ llama-cpp with native_chat & webui)
+    assert webui_defaults == 89
 
-    # Verify Wave 1 git-patched & bundled Studio recipes resolve cleanly
+    # Verify Wave 1 & Wave 2 git-patched, submodule, and bundled Studio recipes resolve cleanly
     ic_light = recipes["ic-light-relight"]
     assert len(ic_light.install.patches) == 2
     assert "webui" in ic_light.launch.modes and "webui_bg" in ic_light.launch.modes
@@ -71,8 +71,19 @@ def test_all_75_spaces_have_studio_defaults_unique_ports_and_valid_bundled_runne
     assert ddcolor.install.bundled_runner == "vision_science_runner.py"
     assert "{repo}" in ddcolor.launch.modes["webui"].command
 
+    cosy = recipes["cosyvoice-studio"]
+    assert cosy.install.git_submodules is True
+    assert recipes["fish-speech-studio"].install.git_ref == "v1.5.1"
+
     # Verify sync_bundled_runner copies BOTH _studio_kit.py AND the recipe runner
-    for check_id in ("codeformer-restore", "svg-vector-studio", "marigold-vision", "smoldocling-ocr"):
+    for check_id in (
+        "codeformer-restore",
+        "svg-vector-studio",
+        "marigold-vision",
+        "smoldocling-ocr",
+        "orpheus-tts-studio",
+        "basic-pitch-midi",
+    ):
         synced = sync_bundled_runner(recipes[check_id])
         assert synced is not None and synced.is_file()
         assert (synced.parent / "_studio_kit.py").is_file()

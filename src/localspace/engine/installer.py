@@ -721,6 +721,8 @@ def _install_python_space(
             if repo_dir.exists():
                 _rmtree_robust(repo_dir)
             cmd = ["git", "clone", "--depth", "1", "--progress"]
+            if recipe.install.git_submodules:
+                cmd.extend(["--recurse-submodules", "--shallow-submodules"])
             if git_ref:
                 cmd.extend(["--branch", git_ref])
             cmd.extend([recipe.install.git_repo, str(repo_dir)])

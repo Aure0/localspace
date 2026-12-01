@@ -1,0 +1,81 @@
+id: orpheus-tts-studio
+name: Orpheus 3B Expressive TTS
+tagline: Human-like speech with natural <laugh>, <chuckle>, <sigh> & <gasp> emotion tags (ungated)
+description: >
+  Pure-PyTorch BF16 + SNAC 24 kHz studio for Canopy Labs' viral Orpheus 3B TTS — zero Linux-only
+  vLLM needed, fits comfortably in 8 GB VRAM (RTX 3070 Ti) by running SNAC decode on CPU! Defaults
+  to the ungated Apache-2.0 `unsloth/orpheus-3b-0.1-ft` checkpoint with 8 natural speakers and
+  1-click emotion tag insertion chips.
+category: speech
+icon: "💬"
+tags:
+  - speech
+  - tts
+  - orpheus
+  - expressive
+  - emotion-tags
+  - snac
+homepage: https://github.com/canopyai/Orpheus-TTS
+repo_url: https://github.com/canopyai/Orpheus-TTS
+license: Apache-2.0
+requirements:
+  min_vram_gb: 6
+  recommended_vram_gb: 8
+  min_ram_gb: 16
+  disk_gb: 8
+  cpu_supported: true
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchaudio
+  extra_packages:
+    - transformers>=4.46.0
+    - accelerate>=1.0.0
+    - snac>=1.2.1
+    - soundfile>=0.12.1
+    - gradio>=4.44.0
+  bundled_runner: speech_pro_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, transformers, snac, gradio; print('Orpheus 3B Expressive TTS ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch Orpheus 3B Expressive TTS Studio with 8 voices & 1-click emotion tags.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - orpheus_tts
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7935
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

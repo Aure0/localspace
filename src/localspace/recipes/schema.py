@@ -62,6 +62,7 @@ class InstallSpec(BaseModel):
     python_version: str = "3.11"
     git_repo: str | None = None
     git_ref: str | None = None
+    git_submodules: bool = False
     torch_required: bool = False
     torch_packages: list[str] = Field(default_factory=lambda: ["torch", "torchvision", "torchaudio"])
     torch_version_spec: str | None = None

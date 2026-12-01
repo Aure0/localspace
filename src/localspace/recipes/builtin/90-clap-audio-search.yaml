@@ -1,0 +1,81 @@
+id: clap-audio-search
+name: LAION CLAP Audio Tagger
+tagline: Zero-shot sound, music genre, instrument & mood classifier with custom labels (CLIP for Audio)
+description: >
+  LAION's Contrastive Language-Audio Pretraining (`larger_clap_general`, `larger_clap_music_and_speech`,
+  and `clap-htsat-unfused`) powered natively by HuggingFace Transformers. Upload any audio clip and
+  score it against ANY custom English labels or 1-click presets (Music Genres, Instruments, Foley,
+  Mood) with interactive confidence bars and JSON export — runs fast on GPU or CPU.
+category: audio
+icon: "🏷"
+tags:
+  - audio
+  - clap
+  - classification
+  - zero-shot
+  - tagging
+  - music
+  - cpu-fast
+homepage: https://github.com/LAION-AI/CLAP
+repo_url: https://github.com/LAION-AI/CLAP
+license: Apache-2.0
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 2
+  min_ram_gb: 4
+  disk_gb: 2
+  cpu_supported: true
+  cpu_fast: true
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+    - ffmpeg
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages:
+    - torch
+  extra_packages:
+    - transformers>=4.46.0
+    - librosa>=0.10.2
+    - soundfile>=0.12.1
+    - gradio>=4.44.0
+  bundled_runner: audio_music_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, librosa, gradio; from transformers import ClapModel, ClapProcessor; print('LAION CLAP Audio Tagger ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch LAION CLAP Zero-Shot Audio & Music Tagger Studio.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - clap_tagger
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7944
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

@@ -1,0 +1,81 @@
+id: audioldm2-sfx
+name: AudioLDM 2 Text-to-SFX & Music
+tagline: Versatile ungated text-to-foley, sound effects & music diffusion (3 CVSSP models)
+description: >
+  Generate realistic sound effects, environmental ambience, and musical pieces from text prompts
+  with zero HuggingFace gating using CVSSP's AudioLDM 2 family (`audioldm2`, `audioldm2-music`,
+  and `audioldm2-large`) powered natively by Diffusers in FP16 with model CPU offload.
+category: audio
+icon: "🔊"
+tags:
+  - audio
+  - sfx
+  - foley
+  - music
+  - audioldm2
+  - diffusers
+homepage: https://audioldm.github.io/audioldm2/
+repo_url: https://github.com/haoheliu/AudioLDM2
+license: CC-BY-NC-SA-4.0
+requirements:
+  min_vram_gb: 4
+  recommended_vram_gb: 6
+  min_ram_gb: 8
+  disk_gb: 6
+  cpu_supported: true
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchaudio
+  extra_packages:
+    - diffusers>=0.32.0
+    - transformers>=4.46.0
+    - accelerate>=1.0.0
+    - scipy>=1.13.0
+    - soundfile>=0.12.1
+    - gradio>=4.44.0
+  bundled_runner: audio_music_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, diffusers, gradio; from diffusers import AudioLDM2Pipeline; print('AudioLDM 2 Studio ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch AudioLDM 2 Text-to-SFX & Music Diffusion Studio.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - audioldm2
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7938
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

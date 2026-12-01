@@ -1,6 +1,6 @@
-# ✦ Curated Local AI Spaces Catalog (75 Integrations)
+# ✦ Curated Local AI Spaces Catalog (90 Integrations)
 
-LocalSpace ships **75 ready-to-run open-source AI & ML Spaces** organized across **9 categories**, all curated for consumer hardware (CPU laptops & 4–24 GB NVIDIA GPUs, with explicit 8 GB VRAM + 32 GB RAM optimizations) with zero Docker, Node.js, or administrator requirements. In **v0.4.0**, **74 of 75 Spaces** launch a full standalone desktop Studio WebUI (**`webui`**) with drag-and-drop uploaders, full creator controls, unique default ports, and live runtime logs (while preserving `terminal` CLI mode where applicable).
+LocalSpace ships **90 ready-to-run open-source AI & ML Spaces** organized across **9 categories**, all curated for consumer hardware (CPU laptops & 4–24 GB NVIDIA GPUs, with explicit 8 GB VRAM + 32 GB RAM optimizations) with zero Docker, Node.js, or administrator requirements. In **v0.5.0**, **89 of 90 Spaces** launch a full standalone desktop Studio WebUI (**`webui`**) with drag-and-drop uploaders, full creator controls, unique default ports, and live runtime logs (while preserving `terminal` CLI mode where applicable).
 
 > Browse interactively in the 3-pane TUI (`localspace`) or by category in the CLI (`localspace list --grouped`). Every Space supports full [Per-Space Settings & Launch Profiles](settings.md) and 1-click YAML forking (`localspace recipes fork <id>`).
 
@@ -12,8 +12,8 @@ LocalSpace ships **75 ready-to-run open-source AI & ML Spaces** organized across
 | 🎨 **[Image Gen](#image)** (`image`) | 15 | ComfyUI, ControlNet Multi-Mode Studio, Diffusers Turbo Studio, FLUX.1 Schnell 8GB Studio, Fooocus SDXL |
 | 👁 **[Vision & Edit](#vision)** (`vision`) | 15 | Apple Depth Pro Metric Depth, CLIP Interrogator, DDColor Photo Colorizer, Depth Anything V2, Face Restore Studio (GFPGAN) |
 | 🎬 **[Video & Motion](#video)** (`video`) | 6 | FramePack Video Studio, LivePortrait, LTX-Video Studio, MatAnyone Video Matting, RIFE Frame Interpolation |
-| 🎙 **[Speech & Voice](#speech)** (`speech`) | 7 | Chatterbox Expressive TTS, Dia 1.6B Dialogue TTS, F5-TTS Voice Cloning, Faster-Whisper, Kokoro-82M TTS |
-| 🎵 **[Audio & Music](#audio)** (`audio`) | 6 | ACE-Step 1.5 Music, Bark Generative Audio, DeepFilterNet3 Denoiser, Demucs Stem Separator, MusicGen Studio |
+| 🎙 **[Speech & Voice](#speech)** (`speech`) | 14 | Applio RVC Voice Conversion, Chatterbox Expressive TTS, Dia 1.6B Dialogue TTS, F5-TTS Voice Cloning, Faster-Whisper |
+| 🎵 **[Audio & Music](#audio)** (`audio`) | 14 | ACE-Step 1.5 Music, AudioLDM 2 Text-to-SFX & Music, AudioSR 48kHz Super-Resolution, Bark Generative Audio, DeepFilterNet3 Denoiser |
 | 🧊 **[3D Generation](#3d)** (`3d`) | 5 | DUSt3R 3D Reconstruction, Hunyuan3D-2 Studio, Microsoft TRELLIS 3D, Stable Fast 3D (SF3D), TripoSR 3D |
 | 📄 **[Docs & OCR](#ocr)** (`ocr`) | 10 | EasyOCR 80+ Language Studio, IBM Docling, IBM SmolDocling-256M OCR, Marker PDF to Markdown, Microsoft MarkItDown |
 | 🤖 **[Agents & RAG](#agents)** (`agents`) | 5 | Browser-Use AI Agent, HuggingFace SmolAgents, Kotaemon Document RAG, Local Deep Research, Open Interpreter |
@@ -87,29 +87,44 @@ LocalSpace ships **75 ready-to-run open-source AI & ML Spaces** organized across
 | 🎥 **[Wan2.1 GP (Low-VRAM Video)](https://github.com/deepbeepmeep/WanGP)** | `wangp` | `python_git` (Py 3.10) | 6 GB / 12 GB | GPU Only | `7898` | **`webui`** | Generate Wan 2.1, HunyuanVideo & LTX-Video clips on 6–12GB consumer GPUs |
 
 <a id="speech"></a>
-## 🎙 Speech & Voice (7)
+## 🎙 Speech & Voice (14)
 
 | Space | ID | Strategy | Min / Rec VRAM | CPU | Default Port | Launch Modes | Description |
 |---|---|---|---|---|---:|---|---|
+| 🎙 **[Applio RVC Voice Conversion](https://applio.org/)** | `applio-rvc` | `python_git` (Py 3.11) | 4 GB / 8 GB | ✓ Supported | `7930` | **`webui`** | Official flagship RVC WebUI for voice conversion, RMVPE/FCPE pitch extraction & training |
 | 💬 **[Chatterbox Expressive TTS](https://github.com/resemble-ai/chatterbox)** | `chatterbox-tts` | `python_pkg` (Py 3.11) | 4 GB / 6 GB | ✓ Supported | `7877` | **`webui`**, `terminal` | Resemble AI's open-source emotion-controlled speech & zero-shot voice cloning |
 | 🎙 **[Dia 1.6B Dialogue TTS](https://github.com/nari-labs/dia)** | `dia-dialogue` | `python_git` (Py 3.11) | 6 GB / 10 GB | GPU Only | `7875` | **`webui`** | Ultra-realistic multi-speaker podcast dialogue with [S1]/[S2] tags & natural laughter |
 | 🗣 **[F5-TTS Voice Cloning](https://github.com/SWivid/F5-TTS)** | `f5-tts` | `python_pkg` (Py 3.11) | 4 GB / 6 GB | ✓ Supported | `7901` | **`webui`** | Zero-shot natural voice cloning & speech synthesis from a 5-second reference clip |
 | 🎙 **[Faster-Whisper](https://github.com/SYSTRAN/faster-whisper)** | `faster-whisper` | `python_pkg` (Py 3.11) | 0 GB / 4 GB | ⚡ Fast | `7861` | **`webui`**, `terminal` | 4x faster local speech-to-text transcription (SRT, VTT, TXT) |
+| 🐟 **[Fish Speech 1.5 Voice Studio](https://speech.fish.audio/)** | `fish-speech-studio` | `python_git` (Py 3.11) | 4 GB / 8 GB | ✓ Supported | `7932` | **`webui`** | Top-ranked open-source multilingual zero-shot voice cloning & ultra-natural TTS (v1.5) |
+| 🗣 **[Fun-CosyVoice 2 Multilingual TTS](https://funaudiollm.github.io/cosyvoice2/)** | `cosyvoice-studio` | `python_git` (Py 3.10) | 4 GB / 6 GB | ✓ Supported | `7933` | **`webui`** | Alibaba's zero-shot voice cloning, cross-lingual synthesis & instruction-controlled emotion TTS |
 | 🗣 **[Kokoro-82M TTS](https://github.com/hexgrad/kokoro)** | `kokoro-tts` | `python_pkg` (Py 3.11) | 0 GB / 0 GB | ⚡ Fast | `7862` | **`webui`**, `terminal` | Studio-quality neural text-to-speech faster than real-time even on CPU |
+| 💬 **[Orpheus 3B Expressive TTS](https://github.com/canopyai/Orpheus-TTS)** | `orpheus-tts-studio` | `python_pkg` (Py 3.11) | 6 GB / 8 GB | ✓ Supported | `7935` | **`webui`** | Human-like speech with natural <laugh>, <chuckle>, <sigh> & <gasp> emotion tags (ungated) |
+| 🎭 **[Parler-TTS Voice Designer](https://github.com/huggingface/parler-tts)** | `parler-tts-studio` | `python_pkg` (Py 3.10) | 0 GB / 4 GB | ✓ Supported | `7934` | **`webui`** | Describe any voice in natural English (pitch, pace, emotion, acoustics) + speech prompt |
 | 🪶 **[Piper Neural TTS](https://github.com/OHF-Voice/piper1-gpl)** | `piper-tts` | `python_pkg` (Py 3.11) | 0 GB / 0 GB | ⚡ Fast | `7878` | **`webui`**, `terminal` | Blazing-fast 100% offline ONNX neural TTS across 30+ languages (CPU rocket!) |
+| 🎤 **[Seed-VC Zero-Shot Voice & Singing](https://github.com/Plachtaa/seed-vc)** | `seed-vc-studio` | `python_git` (Py 3.10) | 4 GB / 8 GB | ✓ Supported | `7931` | **`webui`** | Convert speech OR singing voice from a 1–10s reference clip — zero training required |
+| ✂ **[Silero VAD & Smart Audio Cutter](https://github.com/snakers4/silero-vad)** | `silero-vad-studio` | `python_pkg` (Py 3.11) | 0 GB / 0 GB | ⚡ Fast | `7936` | **`webui`** | Real-time silence removal, speech timestamp splitting & SRT/Audacity label export (CPU) |
 | ⏱ **[WhisperX Word-Aligned STT](https://github.com/m-bain/whisperX)** | `whisperx` | `python_pkg` (Py 3.11) | 0 GB / 4 GB | ⚡ Fast | `7880` | **`webui`**, `terminal` | Batched Whisper transcription with wav2vec2 word-level timestamps & diarization |
 
 <a id="audio"></a>
-## 🎵 Audio & Music (6)
+## 🎵 Audio & Music (14)
 
 | Space | ID | Strategy | Min / Rec VRAM | CPU | Default Port | Launch Modes | Description |
 |---|---|---|---|---|---:|---|---|
 | 🎵 **[ACE-Step 1.5 Music](https://github.com/ACE-Step/ACE-Step-1.5)** | `ace-step` | `python_git` (Py 3.11) | 4 GB / 12 GB | ✓ Supported | `7866` | **`webui`** | Open-source local song & music generation with lyrics, vocals & styles |
+| 🔊 **[AudioLDM 2 Text-to-SFX & Music](https://audioldm.github.io/audioldm2/)** | `audioldm2-sfx` | `python_pkg` (Py 3.11) | 4 GB / 6 GB | ✓ Supported | `7938` | **`webui`** | Versatile ungated text-to-foley, sound effects & music diffusion (3 CVSSP models) |
+| ✨ **[AudioSR 48kHz Super-Resolution](https://audioldm.github.io/audiosr/)** | `audiosr-upscale` | `python_pkg` (Py 3.10) | 4 GB / 6 GB | ✓ Supported | `7942` | **`webui`** | Upscale muffled 8–16 kHz speech, music & SFX to crisp 48 kHz Hi-Fi with spectrogram proof |
 | 🔊 **[Bark Generative Audio](https://github.com/suno-ai/bark)** | `bark-audio` | `python_pkg` (Py 3.11) | 0 GB / 6 GB | ✓ Supported | `7902` | **`webui`**, `terminal` | Suno's transformer audio generator for expressive speech, singing, laughter & SFX |
 | 🔇 **[DeepFilterNet3 Denoiser](https://github.com/Rikorose/DeepFilterNet)** | `deepfilternet` | `python_pkg` (Py 3.11) | 0 GB / 0 GB | ⚡ Fast | `7882` | **`webui`**, `terminal` | Real-time 48kHz AI speech & podcast noise removal (runs blazing fast on CPU!) |
 | 🎚 **[Demucs Stem Separator](https://github.com/adefossez/demucs)** | `demucs` | `python_pkg` (Py 3.11) | 0 GB / 4 GB | ⚡ Fast | `7896` | **`webui`**, `terminal` | Split any song into vocals, drums, bass, guitar, piano & other stems |
+| 🏷 **[LAION CLAP Audio Tagger](https://github.com/LAION-AI/CLAP)** | `clap-audio-search` | `python_pkg` (Py 3.11) | 0 GB / 2 GB | ⚡ Fast | `7944` | **`webui`** | Zero-shot sound, music genre, instrument & mood classifier with custom labels (CLIP for Audio) |
+| 🎬 **[MMAudio Video-to-Audio Foley](https://hkchengrex.com/MMAudio/)** | `mmaudio-foley` | `python_git` (Py 3.11) | 6 GB / 8 GB | GPU Only | `7939` | **`webui`** | Synchronized AI foley & SFX generated directly from any video clip + text prompt |
 | 🎹 **[MusicGen Studio](https://huggingface.co/facebook/musicgen-small)** | `musicgen-studio` | `python_pkg` (Py 3.11) | 0 GB / 4 GB | ✓ Supported | `7876` | **`webui`**, `terminal` | Meta AI's text-to-music composer running cleanly in terminal (300M–1.5B) |
+| 🎹 **[Spotify Basic Pitch Audio-to-MIDI](https://basicpitch.spotify.com/)** | `basic-pitch-midi` | `python_pkg` (Py 3.10) | 0 GB / 0 GB | ⚡ Fast | `7941` | **`webui`** | Polyphonic instrument & vocal transcription to MIDI + piano-roll & synth preview (CPU) |
+| 🎵 **[Stable Audio Open 1.0 Studio](https://huggingface.co/stabilityai/stable-audio-open-1.0)** | `stable-audio-open` | `python_pkg` (Py 3.11) | 6 GB / 8 GB | ✓ Supported | `7937` | **`webui`** | Up to 47s 44.1 kHz stereo music loops, soundscapes & SFX on 8 GB VRAM |
+| ⚡ **[TangoFlux Ultra-Fast 44.1kHz SFX](https://tangoflux.github.io/)** | `tangoflux-sfx` | `python_git` (Py 3.11) | 4 GB / 8 GB | ✓ Supported | `7940` | **`webui`** | Crisp ungated 44.1 kHz stereo rectified-flow sound effects up to 30s in ~3 seconds |
 | 🎛 **[UVR Audio Separator](https://github.com/nomadkaraoke/python-audio-separator)** | `audio-separator` | `python_pkg` (Py 3.11) | 0 GB / 4 GB | ⚡ Fast | `7881` | **`webui`**, `terminal` | Ultimate Vocal Remover (MDX-Net / RoFormer / VR) studio-quality stem isolation |
+| 🪄 **[VoiceFixer Speech Restoration](https://github.com/haoheliu/voicefixer)** | `voicefixer-restore` | `python_pkg` (Py 3.11) | 0 GB / 4 GB | ⚡ Fast | `7943` | **`webui`** | Repair clipped, noisy, reverberant & historical speech recordings to 44.1 kHz studio audio |
 
 <a id="3d"></a>
 ## 🧊 3D Generation (5)

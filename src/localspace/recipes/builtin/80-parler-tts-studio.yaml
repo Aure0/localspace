@@ -1,0 +1,79 @@
+id: parler-tts-studio
+name: Parler-TTS Voice Designer
+tagline: Describe any voice in natural English (pitch, pace, emotion, acoustics) + speech prompt
+description: >
+  HuggingFace's open-source prompt-controlled TTS studio (`parler-tts-mini-v1.1` with 34 named
+  speakers, `parler-tts-mini-expresso`, and `v1.0`). Simply describe the voice you want in
+  plain English — gender, pitch, pacing, mood, and studio acoustics — or choose from 1-click
+  persona presets in ~2.5 GB VRAM.
+category: speech
+icon: "🎭"
+tags:
+  - speech
+  - tts
+  - parler-tts
+  - voice-design
+  - huggingface
+  - expressive
+homepage: https://github.com/huggingface/parler-tts
+repo_url: https://github.com/huggingface/parler-tts
+license: Apache-2.0
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 4
+  min_ram_gb: 6
+  disk_gb: 4
+  cpu_supported: true
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+install:
+  strategy: python_pkg
+  python_version: "3.10"
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchaudio
+  extra_packages:
+    - parler-tts>=0.2.3
+    - soundfile>=0.12.1
+    - gradio>=4.44.0
+  bundled_runner: speech_pro_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, parler_tts, gradio; print('Parler-TTS Voice Designer ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch Parler-TTS Natural-Language Voice Designer Studio.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - parler_tts
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7934
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

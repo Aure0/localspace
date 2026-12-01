@@ -1,0 +1,80 @@
+id: basic-pitch-midi
+name: Spotify Basic Pitch Audio-to-MIDI
+tagline: Polyphonic instrument & vocal transcription to MIDI + piano-roll & synth preview (CPU)
+description: >
+  Spotify Audio Intelligence Lab's lightweight neural Audio-to-MIDI engine running cleanly on
+  ONNX Runtime (Python 3.10 — zero TensorFlow required!). Transcribe piano, guitar, vocals, or
+  isolated stems into editable `.mid` files with expressive pitch bends, onset/frame sensitivity
+  sliders, visual piano-roll preview, and instant synthesized playback.
+category: audio
+icon: "🎹"
+tags:
+  - audio
+  - midi
+  - music
+  - transcription
+  - spotify
+  - basic-pitch
+  - cpu-fast
+homepage: https://basicpitch.spotify.com/
+repo_url: https://github.com/spotify/basic-pitch
+license: Apache-2.0
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 0
+  min_ram_gb: 4
+  disk_gb: 1
+  cpu_supported: true
+  cpu_fast: true
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+    - ffmpeg
+install:
+  strategy: python_pkg
+  python_version: "3.10"
+  torch_required: false
+  onnxruntime_required: true
+  extra_packages:
+    - basic-pitch>=0.4.0
+    - pretty-midi>=0.2.10
+    - matplotlib>=3.9.0
+    - soundfile>=0.12.1
+    - gradio>=4.44.0
+  bundled_runner: audio_music_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "from basic_pitch.inference import predict; import pretty_midi, gradio; print('Spotify Basic Pitch ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: []
+    low: []
+    medium: []
+    high: []
+    ultra: []
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch Spotify Basic Pitch Audio-to-MIDI Studio with Piano-Roll & Synth Preview.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - basic_pitch
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+      working_dir: space
+      default_port: 7941
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

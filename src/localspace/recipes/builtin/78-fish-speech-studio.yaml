@@ -1,0 +1,122 @@
+id: fish-speech-studio
+name: Fish Speech 1.5 Voice Studio
+tagline: Top-ranked open-source multilingual zero-shot voice cloning & ultra-natural TTS (v1.5)
+description: >
+  Official Fish Audio Fish Speech v1.5.1 Gradio WebUI pinned to the ungated Apache-2.0
+  `fishaudio/fish-speech-1.5` checkpoint. Clone any voice in seconds from a short audio clip
+  across English, French, German, Spanish, Japanese, Korean, Chinese, and Arabic — with clean
+  Windows-safe dependencies (zero PortAudio/pyaudio compile errors) and automatic model download.
+category: speech
+icon: "🐟"
+tags:
+  - speech
+  - tts
+  - voice-cloning
+  - fish-speech
+  - multilingual
+  - zero-shot
+homepage: https://speech.fish.audio/
+repo_url: https://github.com/fishaudio/fish-speech
+license: Apache-2.0
+requirements:
+  min_vram_gb: 4
+  recommended_vram_gb: 8
+  min_ram_gb: 12
+  disk_gb: 6
+  cpu_supported: true
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+    - git
+    - ffmpeg
+install:
+  strategy: python_git
+  python_version: "3.11"
+  git_repo: https://github.com/fishaudio/fish-speech.git
+  git_ref: v1.5.1
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+    - torchaudio
+  editable_no_deps: true
+  extra_packages:
+    - numpy>=1.26.0,<2.0
+    - transformers>=4.46.0,<4.50.0
+    - hydra-core>=1.3.2
+    - lightning>=2.2.0
+    - natsort>=8.4.0
+    - einops>=0.7.0
+    - librosa>=0.10.1
+    - rich>=13.5.3
+    - gradio>=5.0.0
+    - loguru>=0.6.0
+    - loralib>=0.1.2
+    - pyrootutils>=1.0.4
+    - vector-quantize-pytorch==1.14.24
+    - resampy>=0.4.3
+    - einx==0.2.2
+    - zstandard>=0.22.0
+    - pydub>=0.25.1
+    - opencc-python-reimplemented>=0.1.7
+    - silero-vad>=5.1.2
+    - ormsgpack>=1.5.0
+    - tiktoken>=0.8.0
+    - pydantic>=2.9.0
+    - cachetools>=5.3.0
+    - soundfile>=0.12.1
+    - huggingface-hub>=0.26.0
+  patches:
+    - description: Bind Fish Speech v1.5.1 Gradio WebUI to LocalSpace host & port
+      kind: replace_text
+      target: tools/run_webui.py
+      pattern: "app.launch(show_api=True)"
+      replacement: "app.launch(server_name=os.environ.get('LOCALSPACE_HOST', '127.0.0.1'), server_port=int(os.environ.get('LOCALSPACE_PORT', '7932')), show_api=True)"
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, fish_speech, gradio; print('Fish Speech 1.5 ready · CUDA:', torch.cuda.is_available())"
+models:
+  - id: fish-speech-15
+    name: "Fish Speech 1.5 Checkpoints (~1.5 GB)"
+    source: huggingface
+    repo_id: fishaudio/fish-speech-1.5
+    dest_subdir: "repo:checkpoints/fish-speech-1.5"
+    size_gb: 1.5
+    min_vram_gb: 4
+    min_ram_gb: 8
+    default_for_tiers: ["cpu", "low", "medium", "high", "ultra"]
+    description: "Official ungated Fish Speech 1.5 Llama + Firefly-GAN checkpoints."
+launch:
+  default_mode: webui
+  env:
+    LOCALSPACE_HOST: "{host}"
+    LOCALSPACE_PORT: "{port}"
+  tier_args:
+    cpu: ["--device", "cpu", "--half"]
+    low: ["--half"]
+    medium: ["--half"]
+    high: []
+    ultra: []
+  modes:
+    webui:
+      kind: webui
+      label: Launch Fish Speech WebUI
+      description: Launch official Fish Speech 1.5 Voice Cloning & Multilingual TTS Studio.
+      command:
+        - "{python}"
+        - tools/run_webui.py
+        - --llama-checkpoint-path
+        - checkpoints/fish-speech-1.5
+        - --decoder-checkpoint-path
+        - checkpoints/fish-speech-1.5/firefly-gan-vq-fsq-8x1024-21hz-generator.pth
+        - --decoder-config-name
+        - firefly_gan_vq
+        - "{tier_args}"
+      working_dir: repo
+      default_port: 7932
+      ready_pattern: Running on local URL|127\.0\.0\.1
+      health_path: /

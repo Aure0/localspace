@@ -5,6 +5,28 @@ All notable changes to **LocalSpace** are documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/) and updates its
 documentation in [`docs/`](docs/README.md) alongside every feature, recipe, or CLI change.
 
+## [0.5.0] - 2026-12-01
+
+### Added (Expansion Wave 2: 75 → **90 Curated Local AI Spaces**)
+- **🎙 Speech, Voice Cloning & RVC (+7 → 14 total)** (`speech_pro_runner.py` + official WebUIs):
+  - `applio-rvc` (**Applio RVC Voice Conversion**): Official `IAHispano/Applio` WebUI for RVC voice conversion, RMVPE/FCPE pitch extraction, FAISS index blending, and custom voice training (strips platform-specific NVIDIA/onnxruntime pins cleanly).
+  - `seed-vc-studio` (**Seed-VC Zero-Shot Voice & Singing**): Official `Plachtaa/seed-vc` V1 (Voice & Singing) + V2 (Voice & Style) zero-shot converter from a 1–10s clip with declarative host/port binding.
+  - `fish-speech-studio` (**Fish Speech 1.5 Voice Studio**): Official `fishaudio/fish-speech` pinned to `v1.5.1` with ungated `fish-speech-1.5` auto-download and Windows-clean dependencies (skipping `pyaudio`).
+  - `cosyvoice-studio` (**Fun-CosyVoice 2 Multilingual TTS**): Official `FunAudioLLM/CosyVoice` with automatic shallow git submodule cloning (`Matcha-TTS`) and ungated `CosyVoice2-0.5B` auto-download.
+  - `parler-tts-studio` (**Parler-TTS Voice Designer**): Plain-English voice persona designer (`parler-tts-mini-v1.1` 34 speakers, `mini-expresso`, `mini-v1`) with 1-click narrator/podcast/ASMR presets.
+  - `orpheus-tts-studio` (**Orpheus 3B Expressive TTS**): Pure-PyTorch BF16 + CPU-offloaded SNAC 24 kHz studio (fits in 8 GB VRAM, zero vLLM needed!) defaulting to ungated `unsloth/orpheus-3b-0.1-ft` with 8 voices and 1-click `<laugh>`, `<chuckle>`, `<sigh>`, `<gasp>` chips.
+  - `silero-vad-studio` (**Silero VAD & Smart Audio Cutter**): Real-time CPU silence remover exporting clean WAV, timestamped `.srt`, Audacity labels, and `.zip` split clips (zero `torchcodec` DLL dependencies).
+- **🎵 Music, Foley SFX, Restoration & MIDI (+8 → 14 total)** (`audio_music_runner.py` + official `MMAudio`):
+  - `stable-audio-open` (**Stable Audio Open 1.0 Studio**): Up to 47s 44.1 kHz stereo music & soundscapes via native Diffusers `StableAudioPipeline` with FP16 model offload.
+  - `audioldm2-sfx` (**AudioLDM 2 Text-to-SFX & Music**): Ungated CVSSP diffusion (`audioldm2`, `audioldm2-music`, `audioldm2-large`) in FP16 with model offload.
+  - `mmaudio-foley` (**MMAudio Video-to-Audio Foley**): Official `hkchengrex/MMAudio` WebUI installed cleanly with PyAV binary wheels (skipping fragile `torchcodec` DLLs on Windows).
+  - `tangoflux-sfx` (**TangoFlux Ultra-Fast 44.1kHz SFX**): Ungated 44.1 kHz stereo rectified-flow SFX up to 30s in ~3s on 8 GB VRAM.
+  - `basic-pitch-midi` (**Spotify Basic Pitch Audio-to-MIDI**): Polyphonic transcription on Python 3.10 ONNX (zero TensorFlow!) with visual Piano-Roll PNG & instant synthesized audio playback.
+  - `audiosr-upscale` (**AudioSR 48kHz Super-Resolution**): Reconstruct 8–16 kHz audio to crisp 48 kHz Hi-Fi with Before/After spectrogram proof.
+  - `voicefixer-restore` (**VoiceFixer Speech Restoration**): All-in-one denoise, dereverb & declip across 3 modes with Before/After spectrograms.
+  - `clap-audio-search` (**LAION CLAP Audio Tagger**): Zero-shot CLIP-for-Audio classifier with custom English labels, 1-click Genre/Instrument/Foley/Mood presets, confidence bars & JSON export.
+- **Engine Upgrade (`schema.py`, `installer.py`)**: Added declarative `git_submodules: true` support (`--recurse-submodules --shallow-submodules`) for upstream repositories that depend on vendored git submodules.
+
 ## [0.4.0] - 2026-12-01
 
 ### Added (Expansion Wave 1: 55 → **75 Curated Local AI Spaces**)

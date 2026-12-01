@@ -1,0 +1,80 @@
+id: silero-vad-studio
+name: Silero VAD & Smart Audio Cutter
+tagline: Real-time silence removal, speech timestamp splitting & SRT/Audacity label export (CPU)
+description: >
+  Industry-standard Silero VAD v6 neural voice activity detector running faster than real-time
+  on CPU. Automatically strips dead air from podcasts and voiceovers, splits long recordings
+  into individual timestamped speech clips (`.zip` for TTS dataset building), and exports
+  both `.srt` subtitles and Audacity label tracks.
+category: speech
+icon: "✂"
+tags:
+  - speech
+  - vad
+  - silero
+  - silence-removal
+  - podcast
+  - cpu-fast
+homepage: https://github.com/snakers4/silero-vad
+repo_url: https://github.com/snakers4/silero-vad
+license: MIT
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 0
+  min_ram_gb: 2
+  disk_gb: 1
+  cpu_supported: true
+  cpu_fast: true
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+    - ffmpeg
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages:
+    - torch
+  extra_packages:
+    - silero-vad>=6.0
+    - soundfile>=0.12.1
+    - scipy>=1.13.0
+    - numpy>=1.26.0
+    - gradio>=4.44.0
+  bundled_runner: speech_pro_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, silero_vad, soundfile, gradio; print('Silero VAD Studio ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: []
+    low: []
+    medium: []
+    high: []
+    ultra: []
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch Silero VAD Silence Remover & Speech Segment Cutter Studio.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - silero_vad
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+      working_dir: space
+      default_port: 7936
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

@@ -1,0 +1,105 @@
+id: cosyvoice-studio
+name: Fun-CosyVoice 2 Multilingual TTS
+tagline: Alibaba's zero-shot voice cloning, cross-lingual synthesis & instruction-controlled emotion TTS
+description: >
+  Official upstream WebUI for FunAudioLLM/CosyVoice 2 (0.5B). Automatically clones the required
+  Matcha-TTS git submodule and downloads the ungated `FunAudioLLM/CosyVoice2-0.5B` model for
+  3-second zero-shot cloning, cross-lingual speech synthesis, and natural instruction control
+  (emotion, dialect, speaking speed, whispering) in < 4 GB VRAM.
+category: speech
+icon: "🗣"
+tags:
+  - speech
+  - tts
+  - voice-cloning
+  - cosyvoice
+  - multilingual
+  - instruct
+homepage: https://funaudiollm.github.io/cosyvoice2/
+repo_url: https://github.com/FunAudioLLM/CosyVoice
+license: Apache-2.0
+requirements:
+  min_vram_gb: 4
+  recommended_vram_gb: 6
+  min_ram_gb: 10
+  disk_gb: 6
+  cpu_supported: true
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+    - git
+    - ffmpeg
+install:
+  strategy: python_git
+  python_version: "3.10"
+  git_repo: https://github.com/FunAudioLLM/CosyVoice.git
+  git_submodules: true
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+    - torchaudio
+  onnxruntime_required: true
+  requirements_files:
+    - requirements.txt
+  skip_packages:
+    - torch
+    - torchvision
+    - torchaudio
+    - onnxruntime
+    - onnxruntime-gpu
+    - deepspeed
+    - tensorrt-cu12
+    - tensorrt-cu12-bindings
+    - tensorrt-cu12-libs
+  patches:
+    - description: Bind CosyVoice WebUI to LocalSpace host & port
+      kind: replace_text
+      target: webui.py
+      pattern: "demo.launch(server_name='0.0.0.0', server_port=args.port)"
+      replacement: "demo.launch(server_name=os.environ.get('LOCALSPACE_HOST', '127.0.0.1'), server_port=args.port)"
+  verify_command:
+    - "{python}"
+    - -c
+    - "import sys, torch, gradio; sys.path.insert(0, '{repo}/third_party/Matcha-TTS'); print('CosyVoice 2 ready · CUDA:', torch.cuda.is_available())"
+models:
+  - id: cosyvoice2-05b
+    name: "CosyVoice2-0.5B Pretrained Model (~2.0 GB)"
+    source: huggingface
+    repo_id: FunAudioLLM/CosyVoice2-0.5B
+    dest_subdir: "repo:pretrained_models/CosyVoice2-0.5B"
+    size_gb: 2.0
+    min_vram_gb: 4
+    min_ram_gb: 8
+    default_for_tiers: ["cpu", "low", "medium", "high", "ultra"]
+    description: "Official ungated Alibaba FunAudioLLM CosyVoice2-0.5B weights."
+launch:
+  default_mode: webui
+  env:
+    LOCALSPACE_HOST: "{host}"
+    PYTHONPATH: "{repo}/third_party/Matcha-TTS"
+  tier_args:
+    cpu: []
+    low: []
+    medium: []
+    high: []
+    ultra: []
+  modes:
+    webui:
+      kind: webui
+      label: Launch CosyVoice WebUI
+      description: Launch official CosyVoice 2 Zero-Shot Cloning & Instruct TTS WebUI.
+      command:
+        - "{python}"
+        - webui.py
+        - --port
+        - "{port}"
+        - --model_dir
+        - pretrained_models/CosyVoice2-0.5B
+      working_dir: repo
+      default_port: 7933
+      ready_pattern: Running on local URL|127\.0\.0\.1
+      health_path: /

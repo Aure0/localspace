@@ -1,0 +1,82 @@
+id: voicefixer-restore
+name: VoiceFixer Speech Restoration
+tagline: Repair clipped, noisy, reverberant & historical speech recordings to 44.1 kHz studio audio
+description: >
+  General neural speech restoration (`haoheliu/voicefixer`) tackling noise, heavy room echo,
+  microphone clipping, and low sampling rates all in one pass. Choose from 3 restoration strength
+  modes (Balanced, Deep Pre-Filter, Severely Degraded) and compare results with live Before/After
+  spectrograms and instant WAV playback.
+category: audio
+icon: "🪄"
+tags:
+  - audio
+  - speech-restore
+  - denoise
+  - dereverb
+  - declip
+  - voicefixer
+homepage: https://github.com/haoheliu/voicefixer
+repo_url: https://github.com/haoheliu/voicefixer
+license: MIT
+requirements:
+  min_vram_gb: 0
+  recommended_vram_gb: 4
+  min_ram_gb: 6
+  disk_gb: 2
+  cpu_supported: true
+  cpu_fast: true
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+    - ffmpeg
+install:
+  strategy: python_pkg
+  python_version: "3.11"
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchaudio
+  extra_packages:
+    - voicefixer>=0.1.3
+    - librosa>=0.10.2
+    - matplotlib>=3.9.0
+    - soundfile>=0.12.1
+    - gradio>=4.44.0
+  bundled_runner: audio_music_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, voicefixer, gradio; print('VoiceFixer Studio ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch VoiceFixer Speech Restoration Studio with 3 modes & Spectrogram comparison.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - voicefixer
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7943
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /

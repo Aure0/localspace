@@ -1,0 +1,82 @@
+id: audiosr-upscale
+name: AudioSR 48kHz Super-Resolution
+tagline: Upscale muffled 8–16 kHz speech, music & SFX to crisp 48 kHz Hi-Fi with spectrogram proof
+description: >
+  Versatile neural audio super-resolution (`haoheliu/versatile_audio_super_resolution`).
+  Reconstructs sparkling 16–24 kHz treble harmonics on old recordings, low-bitrate MP3s, phone
+  voiceovers, and AI-generated audio across `basic` (Music/SFX/All) and `speech` modes, complete
+  with side-by-side Before/After frequency spectrogram visualization.
+category: audio
+icon: "✨"
+tags:
+  - audio
+  - super-resolution
+  - upscale
+  - 48khz
+  - audiosr
+  - restoration
+homepage: https://audioldm.github.io/audiosr/
+repo_url: https://github.com/haoheliu/versatile_audio_super_resolution
+license: MIT
+requirements:
+  min_vram_gb: 4
+  recommended_vram_gb: 6
+  min_ram_gb: 8
+  disk_gb: 4
+  cpu_supported: true
+  cpu_fast: false
+  platforms:
+    - linux
+    - windows
+  system_tools:
+    - uv
+    - ffmpeg
+install:
+  strategy: python_pkg
+  python_version: "3.10"
+  torch_required: true
+  torch_packages:
+    - torch
+    - torchvision
+    - torchaudio
+  extra_packages:
+    - audiosr>=0.0.7
+    - matplotlib>=3.8.0
+    - soundfile>=0.12.1
+    - gradio>=4.44.0
+  bundled_runner: audio_music_runner.py
+  verify_command:
+    - "{python}"
+    - -c
+    - "import torch, audiosr, gradio; print('AudioSR 48kHz Studio ready')"
+models: []
+launch:
+  default_mode: webui
+  tier_args:
+    cpu: ["--device", "cpu"]
+    low: ["--device", "cuda"]
+    medium: ["--device", "cuda"]
+    high: ["--device", "cuda"]
+    ultra: ["--device", "cuda"]
+  modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch AudioSR 48 kHz Super-Resolution Studio with Before/After Spectrograms.
+      command:
+        - "{python}"
+        - "{runner}"
+        - --task
+        - audiosr
+        - --webui
+        - --host
+        - "{host}"
+        - --port
+        - "{port}"
+        - --output-dir
+        - "{output_dir}"
+        - "{tier_args}"
+      working_dir: space
+      default_port: 7942
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /
