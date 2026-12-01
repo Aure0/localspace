@@ -6,6 +6,7 @@ from rich.table import Table
 from rich.text import Text
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
+from textual.css.query import NoMatches
 from textual.message import Message
 from textual.widgets import Button, ProgressBar, Sparkline, Static
 
@@ -142,39 +143,45 @@ class HardwareView(Vertical):
         self._profile = profile
         self._plan = plan
         if self.is_mounted:
-            self.query_one("#hw-specs-content", Static).update(self._render_specs())
-            self.query_one("#hw-tools-content", Static).update(self._render_tools())
+            try:
+                self.query_one("#hw-specs-content", Static).update(self._render_specs())
+                self.query_one("#hw-tools-content", Static).update(self._render_tools())
+            except NoMatches:
+                pass
 
     def update_telemetry(self, history: TelemetryHistory) -> None:
         if not self.is_mounted:
             return
         s = history.latest
-        self.query_one("#cpu-meter-card", Vertical).border_subtitle = f"{s.cpu_pct:.0f}%"
-        self.query_one("#cpu-bar", ProgressBar).update(progress=s.cpu_pct)
-        cpu_pts = list(history.cpu)
-        self.query_one("#cpu-spark", Sparkline).data = [0.0, *cpu_pts] if len(cpu_pts) == 1 else (cpu_pts or [0.0, 0.01])
+        try:
+            self.query_one("#cpu-meter-card", Vertical).border_subtitle = f"{s.cpu_pct:.0f}%"
+            self.query_one("#cpu-bar", ProgressBar).update(progress=s.cpu_pct)
+            cpu_pts = list(history.cpu)
+            self.query_one("#cpu-spark", Sparkline).data = [0.0, *cpu_pts] if len(cpu_pts) == 1 else (cpu_pts or [0.0, 0.01])
 
-        self.query_one("#ram-meter-card", Vertical).border_subtitle = (
-            f"{s.ram_used_gb:.1f}/{s.ram_total_gb:.0f} GB ({s.ram_pct:.0f}%)"
-        )
-        self.query_one("#ram-bar", ProgressBar).update(progress=s.ram_pct)
-        ram_pts = list(history.ram)
-        self.query_one("#ram-spark", Sparkline).data = [0.0, *ram_pts] if len(ram_pts) == 1 else (ram_pts or [0.0, 0.01])
+            self.query_one("#ram-meter-card", Vertical).border_subtitle = (
+                f"{s.ram_used_gb:.1f}/{s.ram_total_gb:.0f} GB ({s.ram_pct:.0f}%)"
+            )
+            self.query_one("#ram-bar", ProgressBar).update(progress=s.ram_pct)
+            ram_pts = list(history.ram)
+            self.query_one("#ram-spark", Sparkline).data = [0.0, *ram_pts] if len(ram_pts) == 1 else (ram_pts or [0.0, 0.01])
 
-        gpu_card = self.query_one("#gpu-meter-card", Vertical)
-        gpu_spark = self.query_one("#gpu-spark", Sparkline)
-        if s.vram_pct is not None and s.vram_total_gb is not None and s.vram_used_gb is not None:
-            temp = f" · {s.gpu_temp_c}°C" if s.gpu_temp_c is not None else ""
-            util = f" · {s.gpu_util_pct:.0f}%" if s.gpu_util_pct is not None else ""
-            gpu_card.border_subtitle = f"{s.vram_used_gb:.1f}/{s.vram_total_gb:.0f} GB{util}{temp}"
-            self.query_one("#gpu-bar", ProgressBar).update(progress=s.vram_pct)
-            gpu_spark.display = True
-            v_pts = list(history.vram)
-            gpu_spark.data = [0.0, *v_pts] if len(v_pts) == 1 else (v_pts or [0.0, 0.01])
-        else:
-            gpu_card.border_subtitle = "CPU Mode (No CUDA)"
-            self.query_one("#gpu-bar", ProgressBar).update(progress=0)
-            gpu_spark.display = False
+            gpu_card = self.query_one("#gpu-meter-card", Vertical)
+            gpu_spark = self.query_one("#gpu-spark", Sparkline)
+            if s.vram_pct is not None and s.vram_total_gb is not None and s.vram_used_gb is not None:
+                temp = f" · {s.gpu_temp_c}°C" if s.gpu_temp_c is not None else ""
+                util = f" · {s.gpu_util_pct:.0f}%" if s.gpu_util_pct is not None else ""
+                gpu_card.border_subtitle = f"{s.vram_used_gb:.1f}/{s.vram_total_gb:.0f} GB{util}{temp}"
+                self.query_one("#gpu-bar", ProgressBar).update(progress=s.vram_pct)
+                gpu_spark.display = True
+                v_pts = list(history.vram)
+                gpu_spark.data = [0.0, *v_pts] if len(v_pts) == 1 else (v_pts or [0.0, 0.01])
+            else:
+                gpu_card.border_subtitle = "CPU Mode (No CUDA)"
+                self.query_one("#gpu-bar", ProgressBar).update(progress=0)
+                gpu_spark.display = False
+        except NoMatches:
+            pass
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "btn-rescan":

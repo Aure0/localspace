@@ -105,7 +105,11 @@ async def test_runner_modal_actually_executes_and_preserves_bracket_labels(
                 "terminal": LaunchModeSpec(
                     kind="native_runner",
                     label="Run Test",
-                    command=[sys.executable, "-c", "import sys; print('RUNNER_EXECUTED_OK', sys.argv[1:])"],
+                    command=[
+                        sys.executable,
+                        "-c",
+                        "import sys; print('RUNNER_' + 'EXECUTED_' + 'OK', sys.argv[1:])",
+                    ],
                     inputs=[
                         InputFieldSpec(
                             name="prompt",
@@ -135,11 +139,11 @@ async def test_runner_modal_actually_executes_and_preserves_bracket_labels(
 
         # Click Run Space and verify the subprocess actually runs and streams stdout into #runner-log!
         await pilot.click("#btn-runner-go")
-        for _ in range(30):
+        for _ in range(80):
             lines = [line.text for line in modal.query_one("#runner-log", RichLog).lines]
-            if any("RUNNER_EXECUTED_OK" in ln for ln in lines):
+            if any("Completed successfully" in ln for ln in lines):
                 break
-            await pilot.pause(0.1)
+            await pilot.pause(0.15)
 
         log_text = "\n".join(line.text for line in modal.query_one("#runner-log", RichLog).lines)
         assert "RUNNER_EXECUTED_OK" in log_text, f"RunnerModal failed to execute! Log was:\n{log_text}"

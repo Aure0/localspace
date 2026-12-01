@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from rich.text import Text
 from textual.app import ComposeResult
+from textual.css.query import NoMatches
 from textual.widget import Widget
 from textual.widgets import Static
 
@@ -69,11 +70,17 @@ class TopBar(Widget):
     def update_profile(self, profile: SystemProfile) -> None:
         self._profile = profile
         if self.is_mounted:
-            self.query_one("#hw-pill", Static).update(self._hw_text())
+            try:
+                self.query_one("#hw-pill", Static).update(self._hw_text())
+            except NoMatches:
+                pass
 
     def update_telemetry(self, sample: TelemetrySample, running_count: int, theme_name: str) -> None:
         self._theme_name = theme_name
         if self.is_mounted:
-            self.query_one("#telemetry-pill", Static).update(
-                self._telemetry_text(sample, running_count)
-            )
+            try:
+                self.query_one("#telemetry-pill", Static).update(
+                    self._telemetry_text(sample, running_count)
+                )
+            except NoMatches:
+                pass
