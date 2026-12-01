@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-import webbrowser
-
 from rich.text import Text
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.message import Message
 from textual.widgets import Button, ListItem, ListView, RichLog, Static
 
+from localspace.engine.browser import open_space_window
 from localspace.engine.process import ManagedProcess, ProcessSupervisor
+from localspace.state import load_config
 
 
 class _ProcessRow(ListItem):
@@ -61,10 +61,10 @@ class RunningView(Horizontal):
         console_pane = Vertical(
             Horizontal(
                 Static(
-                    "No active Spaces — press 1 to launch a WebUI or server",
+                    "No active Spaces — press 1 to launch a Space Studio",
                     id="running-url",
                 ),
-                Button("↗ Open URL", id="btn-open-url", variant="primary", disabled=True),
+                Button("↗ Open Window", id="btn-open-url", variant="primary", disabled=True),
                 Button("■ Stop", id="btn-stop-proc", variant="error", disabled=True),
                 Button("Stop All", id="btn-stop-all", variant="default"),
                 id="running-toolbar",
@@ -97,16 +97,18 @@ class RunningView(Horizontal):
         open_btn = self.query_one("#btn-open-url", Button)
         stop_btn = self.query_one("#btn-stop-proc", Button)
         log_widget = self.query_one("#running-log", RichLog)
+        console_pane = self.query_one("#running-console-pane", Vertical)
 
         mp = self._supervisor.processes.get(self._selected_id) if self._selected_id else None
         if not mp:
-            url_lbl.update(Text("No active Spaces — press 1 to launch a WebUI or server", style="dim"))
+            url_lbl.update(Text("No active Spaces — press 1 to launch a Space Studio", style="dim"))
+            console_pane.border_subtitle = ""
             open_btn.disabled = True
             stop_btn.disabled = True
             log_widget.clear()
             log_widget.write(
                 Text(
-                    "Active background Spaces (ComfyUI, llama-server, Open WebUI, etc.) stream live stdout/stderr and clickable URLs here.",
+                    "Active Space Studios (Face Restore, Bark, ComfyUI, Whisper, etc.) stream all live logs and clickable URLs here.",
                     style="dim",
                 )
             )
@@ -119,6 +121,7 @@ class RunningView(Horizontal):
         else:
             url_lbl.update(f"{mp.space_name} {status_badge}")
             open_btn.disabled = True
+        console_pane.border_subtitle = f"Log: {mp.log_path}" if mp.log_path else ""
         stop_btn.disabled = mp.status not in ("starting", "running")
 
         log_widget.clear()
@@ -147,11 +150,9 @@ class RunningView(Horizontal):
         if bid == "btn-open-url" and self._selected_id:
             mp = self._supervisor.processes.get(self._selected_id)
             if mp and mp.url:
-                try:
-                    webbrowser.open(mp.url)
-                except OSError:
-                    pass
-                self.app.notify(f"Local URL: {mp.url}", title=mp.space_name)
+                cfg = load_config()
+                how = open_space_window(mp.url, app_window=cfg.open_in_app_window)
+                self.app.notify(f"Opened {mp.url} in {how}", title=mp.space_name)
         elif bid == "btn-stop-proc" and self._selected_id:
             self.post_message(self.StopProcessRequested(self._selected_id))
         elif bid == "btn-stop-all":

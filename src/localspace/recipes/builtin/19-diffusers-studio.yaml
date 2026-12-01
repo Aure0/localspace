@@ -1,17 +1,25 @@
 id: diffusers-studio
-name: "Diffusers Turbo Studio"
-tagline: "1-to-4 step instant image generation (SD-Turbo & SDXL-Turbo) with terminal preview"
-description: |
-  Ultra-clean HuggingFace Diffusers studio tuned for real-time distilled models like
-  SD-Turbo (runs even on CPUs and 4GB GPUs!) and SDXL-Turbo. Generates images in 1–4 steps
-  with instant TrueColor preview inside your terminal plus an optional Gradio WebUI.
-category: image
-icon: "⚡"
-tags: ["image", "diffusers", "sd-turbo", "sdxl-turbo", "fast", "terminal-preview"]
-homepage: "https://huggingface.co/docs/diffusers"
-repo_url: "https://github.com/huggingface/diffusers"
-license: "Apache-2.0"
+name: Diffusers Turbo Studio
+tagline: 1-to-4 step instant image generation (SD-Turbo & SDXL-Turbo) with terminal preview
+description: 'Ultra-clean HuggingFace Diffusers studio tuned for real-time distilled models like
 
+  SD-Turbo (runs even on CPUs and 4GB GPUs!) and SDXL-Turbo. Generates images in 1–4 steps
+
+  with instant TrueColor preview inside your terminal plus an optional Gradio WebUI.
+
+  '
+category: image
+icon: ⚡
+tags:
+- image
+- diffusers
+- sd-turbo
+- sdxl-turbo
+- fast
+- terminal-preview
+homepage: https://huggingface.co/docs/diffusers
+repo_url: https://github.com/huggingface/diffusers
+license: Apache-2.0
 requirements:
   min_vram_gb: 0
   recommended_vram_gb: 6
@@ -19,72 +27,118 @@ requirements:
   disk_gb: 6
   cpu_supported: true
   cpu_fast: false
-  platforms: ["linux", "windows"]
-  system_tools: ["uv"]
-
+  platforms:
+  - linux
+  - windows
+  system_tools:
+  - uv
 install:
   strategy: python_pkg
-  python_version: "3.11"
+  python_version: '3.11'
   torch_required: true
-  torch_packages: ["torch", "torchvision"]
-  extra_packages: ["diffusers>=0.32.0", "transformers>=4.46.0", "accelerate>=1.0.0", "safetensors>=0.4.5", "pillow>=10.4.0", "gradio>=5.0.0"]
-  bundled_runner: "diffusers_studio_runner.py"
-  verify_command: ["{python}", "-c", "import torch, diffusers; print('Diffusers', diffusers.__version__)"]
-
+  torch_packages:
+  - torch
+  - torchvision
+  extra_packages:
+  - diffusers>=0.32.0
+  - transformers>=4.46.0
+  - accelerate>=1.0.0
+  - safetensors>=0.4.5
+  - pillow>=10.4.0
+  - gradio>=5.0.0
+  bundled_runner: diffusers_studio_runner.py
+  verify_command:
+  - '{python}'
+  - -c
+  - import torch, diffusers; print('Diffusers', diffusers.__version__)
 models: []
-
 launch:
-  default_mode: terminal
+  default_mode: webui
   tier_args:
-    cpu: ["--device", "cpu"]
-    low: ["--device", "cuda"]
-    medium: ["--device", "cuda"]
-    high: ["--device", "cuda"]
-    ultra: ["--device", "cuda"]
+    cpu:
+    - --device
+    - cpu
+    low:
+    - --device
+    - cuda
+    medium:
+    - --device
+    - cuda
+    high:
+    - --device
+    - cuda
+    ultra:
+    - --device
+    - cuda
   modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Open a fast Gradio text-to-image studio.
+      command:
+      - '{python}'
+      - '{runner}'
+      - --task
+      - text2img
+      - --webui
+      - --host
+      - '{host}'
+      - --port
+      - '{port}'
+      - --output-dir
+      - '{output_dir}'
+      - '{tier_args}'
+      working_dir: space
+      default_port: 7867
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /
     terminal:
       kind: native_runner
-      label: "Terminal Image Gen"
-      description: "Generate an image in 1–4 steps and preview it in TrueColor right in the terminal."
-      command: ["{python}", "{runner}", "--task", "text2img", "--output-dir", "{output_dir}", "{tier_args}"]
+      label: Terminal Image Gen
+      description: Generate an image in 1–4 steps and preview it in TrueColor right in the terminal.
+      command:
+      - '{python}'
+      - '{runner}'
+      - --task
+      - text2img
+      - --output-dir
+      - '{output_dir}'
+      - '{tier_args}'
       working_dir: space
       output_type: image
       inputs:
-        - name: prompt
-          label: "Image Prompt"
-          type: textarea
-          required: true
-          default: "A cozy sunlit ceramic studio with lush monstera plants, cinematic 35mm film photography"
-          flag: "--prompt"
-        - name: model
-          label: "Turbo Model"
-          type: select
-          default: "stabilityai/sd-turbo"
-          options: ["stabilityai/sd-turbo", "stabilityai/sdxl-turbo"]
-          flag: "--model"
-        - name: steps
-          label: "Inference Steps (1–8)"
-          type: number
-          default: "4"
-          flag: "--steps"
-        - name: width
-          label: "Width"
-          type: select
-          default: "512"
-          options: ["512", "768"]
-          flag: "--width"
-        - name: height
-          label: "Height"
-          type: select
-          default: "512"
-          options: ["512", "768"]
-          flag: "--height"
-    webui:
-      kind: webui
-      label: "Launch Turbo WebUI"
-      description: "Open a fast Gradio text-to-image studio."
-      command: ["{python}", "{runner}", "--task", "text2img", "--webui", "--host", "{host}", "--port", "{port}", "--output-dir", "{output_dir}", "{tier_args}"]
-      working_dir: space
-      default_port: 7867
-      ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
-      health_path: "/"
+      - name: prompt
+        label: Image Prompt
+        type: textarea
+        required: true
+        default: A cozy sunlit ceramic studio with lush monstera plants, cinematic 35mm film photography
+        flag: --prompt
+      - name: model
+        label: Turbo Model
+        type: select
+        default: stabilityai/sd-turbo
+        options:
+        - stabilityai/sd-turbo
+        - stabilityai/sdxl-turbo
+        flag: --model
+      - name: steps
+        label: Inference Steps (1–8)
+        type: number
+        default: '4'
+        flag: --steps
+      - name: width
+        label: Width
+        type: select
+        default: '512'
+        options:
+        - '512'
+        - '768'
+        flag: --width
+      - name: height
+        label: Height
+        type: select
+        default: '512'
+        options:
+        - '512'
+        - '768'
+        flag: --height

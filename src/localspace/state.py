@@ -152,7 +152,8 @@ class AppConfig(BaseModel):
 
     # Launch & Behavior
     default_host: str = "127.0.0.1"
-    auto_open_browser: bool = False
+    auto_open_browser: bool = True
+    open_in_app_window: bool = True
     auto_download_default_model: bool = True
 
     # Compute & GPU Overrides
@@ -253,7 +254,16 @@ def load_config() -> AppConfig:
     if cfg_path.exists():
         try:
             data = json.loads(cfg_path.read_text(encoding="utf-8"))
-            return AppConfig.model_validate(data)
+            migrated = False
+            if isinstance(data, dict) and "open_in_app_window" not in data:
+                # One-time v0.2 -> v0.3 migration: enable standalone Studio window auto-open.
+                data["open_in_app_window"] = True
+                data["auto_open_browser"] = True
+                migrated = True
+            cfg = AppConfig.model_validate(data)
+            if migrated:
+                save_config(cfg)
+            return cfg
         except Exception:
             return AppConfig()
     return AppConfig()
@@ -340,6 +350,7 @@ GLOBAL_CONFIG_KEYS: tuple[str, ...] = (
     "telemetry_interval_sec",
     "default_host",
     "auto_open_browser",
+    "open_in_app_window",
     "auto_download_default_model",
     "prefer_cpu",
     "cuda_visible_devices",
@@ -361,7 +372,7 @@ def set_global_config_value(config: AppConfig, key: str, raw_value: str) -> AppC
         )
     data = config.model_dump()
     clean = raw_value.strip()
-    if key in ("auto_open_browser", "auto_download_default_model", "prefer_cpu"):
+    if key in ("auto_open_browser", "open_in_app_window", "auto_download_default_model", "prefer_cpu"):
         data[key] = _parse_bool(clean)
     elif key == "telemetry_interval_sec":
         val = float(clean)

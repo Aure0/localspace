@@ -280,7 +280,9 @@ class ProcessSupervisor:
             if self.is_running(recipe.id):
                 return self.processes[recipe.id]
 
+            from localspace.engine.installer import sync_bundled_runner
             from localspace.state import load_config
+            from localspace.system.toolchain import ensure_uv
 
             cfg = load_config()
             eff = cfg.get_space_settings(recipe.id).resolve(profile_name=profile_name)
@@ -299,6 +301,11 @@ class ProcessSupervisor:
                 port = find_free_port(effective_pref_port or mode.default_port or 7860, host=effective_host)
                 url = f"http://{effective_host}:{port}"
 
+            # Keep bundled runner & shared _studio_kit.py always synced with the latest LocalSpace version
+            if recipe.install.bundled_runner:
+                with contextlib.suppress(Exception):
+                    sync_bundled_runner(recipe)
+
             cmd, cwd, env = resolve_launch_command(
                 recipe=recipe,
                 mode=mode,
@@ -308,9 +315,64 @@ class ProcessSupervisor:
                 model_path=model_path,
                 profile_name=profile_name,
             )
+            env.setdefault("PYTHONUNBUFFERED", "1")
+            env.setdefault("PYTHONIOENCODING", "utf-8")
+            env.setdefault("GRADIO_ANALYTICS_ENABLED", "False")
 
             ensure_base_dirs()
             log_path = get_logs_dir() / f"run-{recipe.id}.log"
+
+            # Auto-heal: if upgrading an already-installed Space from v0.2 -> v0.3 Studio WebUI and gradio is missing
+            venv_dir = get_space_venv_dir(recipe.id)
+            venv_python = get_venv_python(venv_dir)
+            pre_logs: list[str] = []
+            if (
+                mode.kind == "webui"
+                and recipe.install.bundled_runner
+                and venv_python.exists()
+            ):
+                chk = await asyncio.create_subprocess_exec(
+                    str(venv_python),
+                    "-c",
+                    "import gradio",
+                    stdout=asyncio.subprocess.DEVNULL,
+                    stderr=asyncio.subprocess.DEVNULL,
+                    env=env,
+                )
+                if await chk.wait() != 0:
+                    pre_logs.append(
+                        "[LocalSpace] Upgrading existing Space environment with Gradio Studio UI (one-time)..."
+                    )
+                    self._emit(recipe.id, pre_logs[-1])
+                    uv_exe = await asyncio.to_thread(ensure_uv)
+                    inst_cmd = [
+                        str(uv_exe),
+                        "pip",
+                        "install",
+                        "--python",
+                        str(venv_python),
+                        "gradio>=4.44.0",
+                    ]
+                    constraints = get_space_dir(recipe.id) / ".localspace-torch-constraints.txt"
+                    if constraints.exists():
+                        inst_cmd.extend(["--constraint", str(constraints)])
+                    inst_proc = await asyncio.create_subprocess_exec(
+                        *inst_cmd,
+                        cwd=str(cwd),
+                        env=env,
+                        stdout=asyncio.subprocess.PIPE,
+                        stderr=asyncio.subprocess.STDOUT,
+                    )
+                    assert inst_proc.stdout is not None
+                    while True:
+                        raw_l = await inst_proc.stdout.readline()
+                        if not raw_l:
+                            break
+                        txt_l = raw_l.decode("utf-8", errors="replace").rstrip("\r\n")
+                        if txt_l:
+                            pre_logs.append(f"  {txt_l}")
+                            self._emit(recipe.id, pre_logs[-1])
+                    await inst_proc.wait()
 
             kwargs: dict[str, Any] = {}
             if is_windows():
@@ -339,40 +401,63 @@ class ProcessSupervisor:
                 log_path=log_path,
                 process=proc,
             )
+            for pl in pre_logs:
+                mp.logs.append(pl)
             prof_note = f" [profile: {eff.profile_name}]" if eff.profile_name else ""
             mp.logs.append(f"[LocalSpace] Launching{prof_note}: {' '.join(cmd)}")
+            mp.logs.append(f"[LocalSpace] Persistent runtime log: {log_path}")
             self.processes[recipe.id] = mp
 
             ready_re = re.compile(mode.ready_pattern, re.IGNORECASE) if mode.ready_pattern else None
             mp._reader_task = asyncio.create_task(
-                self._read_stream(mp, ready_re, auto_open_browser=should_open_browser)
+                self._read_stream(
+                    mp,
+                    ready_re,
+                    auto_open_browser=should_open_browser,
+                    open_in_app_window=cfg.open_in_app_window,
+                )
             )
             if url:
                 mp._health_task = asyncio.create_task(
-                    self._probe_health(mp, mode.health_path, auto_open_browser=should_open_browser)
+                    self._probe_health(
+                        mp,
+                        mode.health_path,
+                        auto_open_browser=should_open_browser,
+                        open_in_app_window=cfg.open_in_app_window,
+                    )
                 )
             return mp
 
-    def _mark_ready(self, mp: ManagedProcess, auto_open_browser: bool) -> None:
+    def _mark_ready(
+        self,
+        mp: ManagedProcess,
+        auto_open_browser: bool,
+        open_in_app_window: bool = True,
+    ) -> None:
         if mp.status != "starting":
             return
         mp.status = "running"
         self._emit(mp.space_id, f"[LocalSpace] Ready{f' at {mp.url}' if mp.url else ''}")
         if auto_open_browser and mp.url:
-            import webbrowser
+            from localspace.engine.browser import open_space_window
 
-            with contextlib.suppress(Exception):
-                webbrowser.open(mp.url)
+            how = open_space_window(mp.url, app_window=open_in_app_window)
+            self._emit(mp.space_id, f"[LocalSpace] Opened Space Studio in {how} -> {mp.url}")
 
     async def _read_stream(
         self,
         mp: ManagedProcess,
         ready_re: re.Pattern[str] | None,
         auto_open_browser: bool = False,
+        open_in_app_window: bool = True,
     ) -> None:
         assert mp.process and mp.process.stdout
         log_fh = mp.log_path.open("w", encoding="utf-8") if mp.log_path else None
         try:
+            if log_fh:
+                for initial in list(mp.logs):
+                    log_fh.write(initial + "\n")
+                log_fh.flush()
             while True:
                 raw = await mp.process.stdout.readline()
                 if not raw:
@@ -383,7 +468,7 @@ class ProcessSupervisor:
                     log_fh.write(line + "\n")
                     log_fh.flush()
                 if mp.status == "starting" and ready_re and ready_re.search(line):
-                    self._mark_ready(mp, auto_open_browser)
+                    self._mark_ready(mp, auto_open_browser, open_in_app_window)
                 self._emit(mp.space_id, line)
         except asyncio.CancelledError:
             pass
@@ -400,7 +485,11 @@ class ProcessSupervisor:
             self._emit(mp.space_id, f"[LocalSpace] Process exited with code {rc}")
 
     async def _probe_health(
-        self, mp: ManagedProcess, health_path: str, auto_open_browser: bool = False
+        self,
+        mp: ManagedProcess,
+        health_path: str,
+        auto_open_browser: bool = False,
+        open_in_app_window: bool = True,
     ) -> None:
         if not mp.url:
             return
@@ -413,7 +502,7 @@ class ProcessSupervisor:
                     try:
                         resp = await client.get(probe_url)
                         if resp.status_code < 500:
-                            self._mark_ready(mp, auto_open_browser)
+                            self._mark_ready(mp, auto_open_browser, open_in_app_window)
                             return
                     except Exception:
                         pass

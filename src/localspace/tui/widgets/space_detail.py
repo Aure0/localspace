@@ -95,7 +95,7 @@ class SpaceDetailPanel(VerticalScroll):
         self._plan: ComputePlan | None = None
         self._config: AppConfig | None = None
         self._space_settings: SpaceSettings = SpaceSettings()
-        self._running: bool = False
+        self._space_running: bool = False
         self._rebuilding: bool = False
 
     def compose(self) -> ComposeResult:
@@ -132,7 +132,7 @@ class SpaceDetailPanel(VerticalScroll):
         self._plan = plan
         self._config = config or AppConfig()
         self._space_settings = self._config.get_space_settings(recipe.id)
-        self._running = is_running
+        self._space_running = is_running
         self._rebuild()
 
     @work(exclusive=True, group="detail")
@@ -155,7 +155,7 @@ class SpaceDetailPanel(VerticalScroll):
 
             status_tag = (
                 "RUNNING"
-                if self._running
+                if self._space_running
                 else ("INSTALLED" if state.status == "installed" else state.status.replace("_", " ").upper())
             )
             self.border_title = f"{glyph} {recipe.name}"
@@ -198,7 +198,7 @@ class SpaceDetailPanel(VerticalScroll):
                 if plan.backend == "cuda" and recipe.requirements.cpu_supported:
                     buttons.append(Button("⬇ Install (CPU)", id="btn-install-cpu", variant="default"))
             else:
-                if self._running:
+                if self._space_running:
                     buttons.append(Button("■ Stop", id="btn-stop", variant="error"))
                 for idx, (mkey, mspec) in enumerate(recipe.launch.modes.items()):
                     icon = "↗" if mspec.kind == "webui" else "▶"

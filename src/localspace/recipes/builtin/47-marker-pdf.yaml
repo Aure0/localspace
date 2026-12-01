@@ -1,16 +1,23 @@
 id: marker-pdf
-name: "Marker PDF to Markdown"
-tagline: "High-accuracy scientific PDF, LaTeX equation & table converter to clean Markdown"
-description: |
-  Converts academic papers, books, and technical PDFs into crisp Markdown complete with
-  LaTeX math equations, clean tables, code blocks, and stripped headers/footers.
-category: ocr
-icon: "📝"
-tags: ["ocr", "pdf", "marker", "latex", "markdown", "scientific"]
-homepage: "https://github.com/datalab-to/marker"
-repo_url: "https://github.com/datalab-to/marker"
-license: "GPL-3.0"
+name: Marker PDF to Markdown
+tagline: High-accuracy scientific PDF, LaTeX equation & table converter to clean Markdown
+description: 'Converts academic papers, books, and technical PDFs into crisp Markdown complete with
 
+  LaTeX math equations, clean tables, code blocks, and stripped headers/footers.
+
+  '
+category: ocr
+icon: 📝
+tags:
+- ocr
+- pdf
+- marker
+- latex
+- markdown
+- scientific
+homepage: https://github.com/datalab-to/marker
+repo_url: https://github.com/datalab-to/marker
+license: GPL-3.0
 requirements:
   min_vram_gb: 0
   recommended_vram_gb: 4
@@ -18,22 +25,29 @@ requirements:
   disk_gb: 4
   cpu_supported: true
   cpu_fast: false
-  platforms: ["linux", "windows"]
-  system_tools: ["uv"]
-
+  platforms:
+  - linux
+  - windows
+  system_tools:
+  - uv
 install:
   strategy: python_pkg
-  python_version: "3.11"
+  python_version: '3.11'
   torch_required: true
-  torch_packages: ["torch", "torchvision"]
-  extra_packages: ["marker-pdf>=1.5.0"]
-  bundled_runner: "ocr_runner.py"
-  verify_command: ["{python}", "-c", "import marker; print('Marker PDF ready')"]
-
+  torch_packages:
+  - torch
+  - torchvision
+  extra_packages:
+  - marker-pdf>=1.5.0
+  - gradio>=4.44.0
+  bundled_runner: ocr_runner.py
+  verify_command:
+  - '{python}'
+  - -c
+  - import marker; print('Marker PDF ready')
 models: []
-
 launch:
-  default_mode: terminal
+  default_mode: webui
   tier_args:
     cpu: []
     low: []
@@ -41,17 +55,44 @@ launch:
     high: []
     ultra: []
   modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch Marker PDF Studio with page range, Force OCR, LaTeX math preservation & live
+        Markdown preview.
+      command:
+      - '{python}'
+      - '{runner}'
+      - --task
+      - marker
+      - --webui
+      - --host
+      - '{host}'
+      - --port
+      - '{port}'
+      - --output-dir
+      - '{output_dir}'
+      working_dir: space
+      default_port: 7884
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /
     terminal:
       kind: native_runner
-      label: "Convert PDF to Markdown"
-      description: "Convert a PDF into clean Markdown with LaTeX equations and tables."
-      command: ["{python}", "{runner}", "--task", "marker", "--output-dir", "{output_dir}"]
+      label: Terminal CLI
+      description: Convert a PDF into clean Markdown with LaTeX equations and tables.
+      command:
+      - '{python}'
+      - '{runner}'
+      - --task
+      - marker
+      - --output-dir
+      - '{output_dir}'
       working_dir: space
       output_type: text
       inputs:
-        - name: input_file
-          label: "PDF File Path"
-          type: file
-          required: true
-          placeholder: "/path/to/document.pdf"
-          flag: "--input"
+      - name: input_file
+        label: PDF File Path
+        type: file
+        required: true
+        placeholder: /path/to/document.pdf
+        flag: --input

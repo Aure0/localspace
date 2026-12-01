@@ -1,17 +1,25 @@
 id: sam2-studio
-name: "Segment Anything 2 (SAM 2)"
-tagline: "Meta's universal promptable image & object segmentation studio"
-description: |
-  Meta AI's SAM 2.1 delivers pinpoint pixel-accurate object masks automatically across an
-  entire scene or around any (x, y) point prompt. Runs smoothly on consumer GPUs (and CPU
-  via the Hiera-Tiny checkpoint) with inline TrueColor mask previews.
-category: vision
-icon: "✂"
-tags: ["vision", "sam2", "segmentation", "masks", "meta", "cutout"]
-homepage: "https://ai.meta.com/sam2"
-repo_url: "https://github.com/facebookresearch/sam2"
-license: "Apache-2.0"
+name: Segment Anything 2 (SAM 2)
+tagline: Meta's universal promptable image & object segmentation studio
+description: 'Meta AI''s SAM 2.1 delivers pinpoint pixel-accurate object masks automatically across an
 
+  entire scene or around any (x, y) point prompt. Runs smoothly on consumer GPUs (and CPU
+
+  via the Hiera-Tiny checkpoint) with inline TrueColor mask previews.
+
+  '
+category: vision
+icon: ✂
+tags:
+- vision
+- sam2
+- segmentation
+- masks
+- meta
+- cutout
+homepage: https://ai.meta.com/sam2
+repo_url: https://github.com/facebookresearch/sam2
+license: Apache-2.0
 requirements:
   min_vram_gb: 0
   recommended_vram_gb: 4
@@ -19,54 +27,109 @@ requirements:
   disk_gb: 3
   cpu_supported: true
   cpu_fast: false
-  platforms: ["linux", "windows"]
-  system_tools: ["uv", "git"]
-
+  platforms:
+  - linux
+  - windows
+  system_tools:
+  - uv
+  - git
 install:
   strategy: python_git
-  python_version: "3.11"
-  git_repo: "https://github.com/facebookresearch/sam2.git"
+  python_version: '3.11'
+  git_repo: https://github.com/facebookresearch/sam2.git
   torch_required: true
-  torch_packages: ["torch", "torchvision"]
-  extra_packages: ["hydra-core>=1.3.2", "iopath>=0.1.10", "numpy>=1.26.0", "pillow>=10.4.0", "tqdm", "huggingface-hub"]
+  torch_packages:
+  - torch
+  - torchvision
+  extra_packages:
+  - hydra-core>=1.3.2
+  - iopath>=0.1.10
+  - numpy>=1.26.0
+  - pillow>=10.4.0
+  - tqdm
+  - huggingface-hub
+  - gradio>=4.44.0
   editable_no_deps: true
-  bundled_runner: "vision_tasks_runner.py"
-  verify_command: ["{python}", "-c", "import sam2, torch; print('SAM 2 ready · CUDA:', torch.cuda.is_available())"]
-
+  bundled_runner: vision_tasks_runner.py
+  verify_command:
+  - '{python}'
+  - -c
+  - import sam2, torch; print('SAM 2 ready · CUDA:', torch.cuda.is_available())
 models: []
-
 launch:
-  default_mode: terminal
+  default_mode: webui
   tier_args:
-    cpu: ["--device", "cpu"]
-    low: ["--device", "cuda"]
-    medium: ["--device", "cuda"]
-    high: ["--device", "cuda"]
-    ultra: ["--device", "cuda"]
+    cpu:
+    - --device
+    - cpu
+    low:
+    - --device
+    - cuda
+    medium:
+    - --device
+    - cuda
+    high:
+    - --device
+    - cuda
+    ultra:
+    - --device
+    - cuda
   modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch Interactive SAM 2.1 Click-to-Segment & Auto-Mask Studio with transparent RGBA
+        cutout export and live logs.
+      command:
+      - '{python}'
+      - '{runner}'
+      - --task
+      - sam2
+      - --webui
+      - --host
+      - '{host}'
+      - --port
+      - '{port}'
+      - --output-dir
+      - '{output_dir}'
+      - '{tier_args}'
+      working_dir: space
+      default_port: 7871
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /
     terminal:
       kind: native_runner
-      label: "Segment Image"
-      description: "Auto-segment all objects or isolate a point (x,y) with inline TrueColor preview."
-      command: ["{python}", "{runner}", "--task", "sam2", "--output-dir", "{output_dir}", "{tier_args}"]
+      label: Terminal CLI
+      description: Auto-segment all objects or isolate a point (x,y) with inline TrueColor preview.
+      command:
+      - '{python}'
+      - '{runner}'
+      - --task
+      - sam2
+      - --output-dir
+      - '{output_dir}'
+      - '{tier_args}'
       working_dir: space
       output_type: image
       inputs:
-        - name: input_file
-          label: "Input Image Path"
-          type: file
-          required: true
-          placeholder: "/path/to/photo.png"
-          flag: "--input"
-        - name: model
-          label: "SAM 2.1 Checkpoint"
-          type: select
-          default: "facebook/sam2.1-hiera-tiny"
-          options: ["facebook/sam2.1-hiera-tiny", "facebook/sam2.1-hiera-small", "facebook/sam2.1-hiera-base-plus"]
-          flag: "--model"
-        - name: point
-          label: "Optional Point Prompt (x,y)"
-          type: text
-          required: false
-          placeholder: "256,256 (leave blank to auto-mask all)"
-          flag: "--point"
+      - name: input_file
+        label: Input Image Path
+        type: file
+        required: true
+        placeholder: /path/to/photo.png
+        flag: --input
+      - name: model
+        label: SAM 2.1 Checkpoint
+        type: select
+        default: facebook/sam2.1-hiera-tiny
+        options:
+        - facebook/sam2.1-hiera-tiny
+        - facebook/sam2.1-hiera-small
+        - facebook/sam2.1-hiera-base-plus
+        flag: --model
+      - name: point
+        label: Optional Point Prompt (x,y)
+        type: text
+        required: false
+        placeholder: 256,256 (leave blank to auto-mask all)
+        flag: --point

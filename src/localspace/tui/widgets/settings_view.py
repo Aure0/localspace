@@ -133,8 +133,13 @@ class SettingsView(Vertical):
                         classes="settings-col",
                     ),
                     Vertical(
-                        Static("Auto-Open Browser", classes="form-field-label"),
+                        Static("Auto-Open Window", classes="form-field-label"),
                         Switch(value=cfg.auto_open_browser, id="gs-open-browser"),
+                        classes="settings-col-narrow",
+                    ),
+                    Vertical(
+                        Static("Standalone App Window", classes="form-field-label"),
+                        Switch(value=cfg.open_in_app_window, id="gs-app-window"),
                         classes="settings-col-narrow",
                     ),
                     Vertical(
@@ -260,6 +265,7 @@ class SettingsView(Vertical):
         self.query_one("#gs-prefer-cpu", Switch).value = config.prefer_cpu
         self.query_one("#gs-host", Input).value = config.default_host
         self.query_one("#gs-open-browser", Switch).value = config.auto_open_browser
+        self.query_one("#gs-app-window", Switch).value = config.open_in_app_window
         self.query_one("#gs-auto-model", Switch).value = config.auto_download_default_model
         self.query_one("#gs-models-dir", Input).value = config.models_dir_override or ""
         self.query_one("#gs-outputs-dir", Input).value = config.outputs_dir_override or ""
@@ -295,6 +301,7 @@ class SettingsView(Vertical):
             updated.prefer_cpu = self.query_one("#gs-prefer-cpu", Switch).value
             updated.default_host = self.query_one("#gs-host", Input).value.strip() or "127.0.0.1"
             updated.auto_open_browser = self.query_one("#gs-open-browser", Switch).value
+            updated.open_in_app_window = self.query_one("#gs-app-window", Switch).value
             updated.auto_download_default_model = self.query_one("#gs-auto-model", Switch).value
             updated.models_dir_override = self.query_one("#gs-models-dir", Input).value.strip() or None
             updated.outputs_dir_override = self.query_one("#gs-outputs-dir", Input).value.strip() or None

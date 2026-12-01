@@ -632,8 +632,17 @@ class LocalSpaceApp(App[None]):
         )
 
         def after_install(result: str | None) -> None:
+            self._selected_space_id = rec.id
             self.refresh_all_views()
-            if result == "launch":
+            if result == "installed":
+                default_mode = rec.launch.modes.get(rec.launch.default_mode)
+                btn_hint = default_mode.label if default_mode else "Launch"
+                self.notify(
+                    f"✓ {rec.name} installed & verified! Click '{btn_hint}' to open it.",
+                    title="Installation Complete",
+                    timeout=5.0,
+                )
+            elif result == "launch":
                 self._launch_space(rec.id, rec.launch.default_mode)
 
         self.push_screen(

@@ -1,17 +1,25 @@
 id: chatterbox-tts
-name: "Chatterbox Expressive TTS"
-tagline: "Resemble AI's open-source emotion-controlled speech & zero-shot voice cloning"
-description: |
-  Resemble AI's flagship open-source TTS with a unique emotion exaggeration slider,
-  zero-shot reference voice cloning, and crystal-clear natural prosody. Renders an
-  instant terminal audio waveform after every generation.
-category: speech
-icon: "💬"
-tags: ["speech", "tts", "chatterbox", "emotion", "voice-cloning", "resemble"]
-homepage: "https://github.com/resemble-ai/chatterbox"
-repo_url: "https://github.com/resemble-ai/chatterbox"
-license: "MIT"
+name: Chatterbox Expressive TTS
+tagline: Resemble AI's open-source emotion-controlled speech & zero-shot voice cloning
+description: 'Resemble AI''s flagship open-source TTS with a unique emotion exaggeration slider,
 
+  zero-shot reference voice cloning, and crystal-clear natural prosody. Renders an
+
+  instant terminal audio waveform after every generation.
+
+  '
+category: speech
+icon: 💬
+tags:
+- speech
+- tts
+- chatterbox
+- emotion
+- voice-cloning
+- resemble
+homepage: https://github.com/resemble-ai/chatterbox
+repo_url: https://github.com/resemble-ai/chatterbox
+license: MIT
 requirements:
   min_vram_gb: 4
   recommended_vram_gb: 6
@@ -19,51 +27,98 @@ requirements:
   disk_gb: 4
   cpu_supported: true
   cpu_fast: false
-  platforms: ["linux", "windows"]
-  system_tools: ["uv", "ffmpeg"]
-
+  platforms:
+  - linux
+  - windows
+  system_tools:
+  - uv
+  - ffmpeg
 install:
   strategy: python_pkg
-  python_version: "3.11"
+  python_version: '3.11'
   torch_required: true
-  torch_packages: ["torch", "torchaudio"]
-  extra_packages: ["chatterbox-tts>=0.1.2"]
-  bundled_runner: "audio_tasks_runner.py"
-  verify_command: ["{python}", "-c", "import chatterbox; print('Chatterbox TTS ready')"]
-
+  torch_packages:
+  - torch
+  - torchaudio
+  extra_packages:
+  - chatterbox-tts>=0.1.2
+  - gradio>=4.44.0
+  bundled_runner: audio_tasks_runner.py
+  verify_command:
+  - '{python}'
+  - -c
+  - import chatterbox; print('Chatterbox TTS ready')
 models: []
-
 launch:
-  default_mode: terminal
+  default_mode: webui
   tier_args:
-    cpu: ["--device", "cpu"]
-    low: ["--device", "cuda"]
-    medium: ["--device", "cuda"]
-    high: ["--device", "cuda"]
-    ultra: ["--device", "cuda"]
+    cpu:
+    - --device
+    - cpu
+    low:
+    - --device
+    - cuda
+    medium:
+    - --device
+    - cuda
+    high:
+    - --device
+    - cuda
+    ultra:
+    - --device
+    - cuda
   modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch Chatterbox Expressive TTS & Zero-Shot Voice Cloning Studio with reference clip
+        upload/recording & emotion controls.
+      command:
+      - '{python}'
+      - '{runner}'
+      - --task
+      - chatterbox
+      - --webui
+      - --host
+      - '{host}'
+      - --port
+      - '{port}'
+      - --output-dir
+      - '{output_dir}'
+      - '{tier_args}'
+      working_dir: space
+      default_port: 7877
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /
     terminal:
       kind: native_runner
-      label: "Synthesize Expressive Voice"
-      description: "Generate expressive WAV audio with optional reference voice clip & waveform preview."
-      command: ["{python}", "{runner}", "--task", "chatterbox", "--output-dir", "{output_dir}", "{tier_args}"]
+      label: Terminal CLI
+      description: Generate expressive WAV audio with optional reference voice clip & waveform preview.
+      command:
+      - '{python}'
+      - '{runner}'
+      - --task
+      - chatterbox
+      - --output-dir
+      - '{output_dir}'
+      - '{tier_args}'
       working_dir: space
       output_type: audio
       inputs:
-        - name: prompt
-          label: "Text to Speak"
-          type: textarea
-          required: true
-          default: "Welcome to LocalSpace! Every voice you hear is running completely locally on your hardware."
-          flag: "--prompt"
-        - name: reference_audio
-          label: "Optional Voice Clone WAV/MP3"
-          type: file
-          required: false
-          placeholder: "/path/to/voice_sample.wav"
-          flag: "--reference-audio"
-        - name: exaggeration
-          label: "Emotion Exaggeration (0.2–1.0)"
-          type: number
-          default: "0.5"
-          flag: "--exaggeration"
+      - name: prompt
+        label: Text to Speak
+        type: textarea
+        required: true
+        default: Welcome to LocalSpace! Every voice you hear is running completely locally on your hardware.
+        flag: --prompt
+      - name: reference_audio
+        label: Optional Voice Clone WAV/MP3
+        type: file
+        required: false
+        placeholder: /path/to/voice_sample.wav
+        flag: --reference-audio
+      - name: exaggeration
+        label: Emotion Exaggeration (0.2–1.0)
+        type: number
+        default: '0.5'
+        flag: --exaggeration

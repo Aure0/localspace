@@ -1,17 +1,25 @@
 id: musicgen-studio
-name: "MusicGen Studio"
-tagline: "Meta AI's text-to-music composer running cleanly in terminal (300M–1.5B)"
-description: |
-  Compose royalty-free instrumental loops, synthwave beats, orchestral cues, and ambient
-  soundtracks from plain text descriptions using Meta's MusicGen (`musicgen-small` runs on
-  4GB GPUs or CPU!). Renders a live terminal WAV waveform when complete.
-category: audio
-icon: "🎹"
-tags: ["audio", "music", "musicgen", "meta", "text-to-music", "composition"]
-homepage: "https://huggingface.co/facebook/musicgen-small"
-repo_url: "https://github.com/facebookresearch/audiocraft"
-license: "MIT"
+name: MusicGen Studio
+tagline: Meta AI's text-to-music composer running cleanly in terminal (300M–1.5B)
+description: 'Compose royalty-free instrumental loops, synthwave beats, orchestral cues, and ambient
 
+  soundtracks from plain text descriptions using Meta''s MusicGen (`musicgen-small` runs on
+
+  4GB GPUs or CPU!). Renders a live terminal WAV waveform when complete.
+
+  '
+category: audio
+icon: 🎹
+tags:
+- audio
+- music
+- musicgen
+- meta
+- text-to-music
+- composition
+homepage: https://huggingface.co/facebook/musicgen-small
+repo_url: https://github.com/facebookresearch/audiocraft
+license: MIT
 requirements:
   min_vram_gb: 0
   recommended_vram_gb: 4
@@ -19,51 +27,102 @@ requirements:
   disk_gb: 3
   cpu_supported: true
   cpu_fast: false
-  platforms: ["linux", "windows"]
-  system_tools: ["uv"]
-
+  platforms:
+  - linux
+  - windows
+  system_tools:
+  - uv
 install:
   strategy: python_pkg
-  python_version: "3.11"
+  python_version: '3.11'
   torch_required: true
-  torch_packages: ["torch", "torchaudio"]
-  extra_packages: ["transformers>=4.46.0", "scipy>=1.13.0", "safetensors>=0.4.5"]
-  bundled_runner: "audio_tasks_runner.py"
-  verify_command: ["{python}", "-c", "import torch, transformers, scipy; print('MusicGen Studio ready')"]
-
+  torch_packages:
+  - torch
+  - torchaudio
+  extra_packages:
+  - transformers>=4.46.0
+  - scipy>=1.13.0
+  - safetensors>=0.4.5
+  - gradio>=4.44.0
+  bundled_runner: audio_tasks_runner.py
+  verify_command:
+  - '{python}'
+  - -c
+  - import torch, transformers, scipy; print('MusicGen Studio ready')
 models: []
-
 launch:
-  default_mode: terminal
+  default_mode: webui
   tier_args:
-    cpu: ["--device", "cpu"]
-    low: ["--device", "cuda"]
-    medium: ["--device", "cuda"]
-    high: ["--device", "cuda"]
-    ultra: ["--device", "cuda"]
+    cpu:
+    - --device
+    - cpu
+    low:
+    - --device
+    - cuda
+    medium:
+    - --device
+    - cuda
+    high:
+    - --device
+    - cuda
+    ultra:
+    - --device
+    - cuda
   modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch Meta MusicGen Composer Studio with duration, CFG, Top-K/Top-P, stereo models,
+        audio player & live logs.
+      command:
+      - '{python}'
+      - '{runner}'
+      - --task
+      - musicgen
+      - --webui
+      - --host
+      - '{host}'
+      - --port
+      - '{port}'
+      - --output-dir
+      - '{output_dir}'
+      - '{tier_args}'
+      working_dir: space
+      default_port: 7876
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /
     terminal:
       kind: native_runner
-      label: "Compose Music Track"
-      description: "Generate a WAV music clip from a text description with waveform preview."
-      command: ["{python}", "{runner}", "--task", "musicgen", "--output-dir", "{output_dir}", "{tier_args}"]
+      label: Terminal CLI
+      description: Generate a WAV music clip from a text description with waveform preview.
+      command:
+      - '{python}'
+      - '{runner}'
+      - --task
+      - musicgen
+      - --output-dir
+      - '{output_dir}'
+      - '{tier_args}'
       working_dir: space
       output_type: audio
       inputs:
-        - name: prompt
-          label: "Musical Style & Mood Prompt"
-          type: textarea
-          required: true
-          default: "90s lo-fi hip hop beat with warm Rhodes chords, mellow bassline and soft vinyl crackle"
-          flag: "--prompt"
-        - name: model
-          label: "MusicGen Checkpoint"
-          type: select
-          default: "facebook/musicgen-small"
-          options: ["facebook/musicgen-small", "facebook/musicgen-medium", "facebook/musicgen-stereo-small"]
-          flag: "--model"
-        - name: duration
-          label: "Duration (seconds)"
-          type: number
-          default: "10"
-          flag: "--duration"
+      - name: prompt
+        label: Musical Style & Mood Prompt
+        type: textarea
+        required: true
+        default: 90s lo-fi hip hop beat with warm Rhodes chords, mellow bassline and soft vinyl crackle
+        flag: --prompt
+      - name: model
+        label: MusicGen Checkpoint
+        type: select
+        default: facebook/musicgen-small
+        options:
+        - facebook/musicgen-small
+        - facebook/musicgen-medium
+        - facebook/musicgen-stereo-small
+        flag: --model
+      - name: duration
+        label: Duration (seconds)
+        type: number
+        default: '10'
+        flag: --duration

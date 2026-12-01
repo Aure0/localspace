@@ -1,18 +1,27 @@
 id: kokoro-tts
-name: "Kokoro-82M TTS"
-tagline: "Studio-quality neural text-to-speech faster than real-time even on CPU"
-description: |
-  Kokoro-82M is a wildly efficient 82-million-parameter open-weight TTS model that rivals
-  much larger cloud voices while running effortlessly via ONNX Runtime on both CPU and GPU.
-  No complex system audio toolkits required — synthesize crisp WAV speech straight from
-  the terminal or the built-in Gradio voice studio.
-category: speech
-icon: "🗣"
-tags: ["tts", "voice", "speech", "onnx", "fast", "cpu-friendly"]
-homepage: "https://github.com/hexgrad/kokoro"
-repo_url: "https://github.com/thewh1teagle/kokoro-onnx"
-license: "Apache-2.0"
+name: Kokoro-82M TTS
+tagline: Studio-quality neural text-to-speech faster than real-time even on CPU
+description: 'Kokoro-82M is a wildly efficient 82-million-parameter open-weight TTS model that rivals
 
+  much larger cloud voices while running effortlessly via ONNX Runtime on both CPU and GPU.
+
+  No complex system audio toolkits required — synthesize crisp WAV speech straight from
+
+  the terminal or the built-in Gradio voice studio.
+
+  '
+category: speech
+icon: 🗣
+tags:
+- tts
+- voice
+- speech
+- onnx
+- fast
+- cpu-friendly
+homepage: https://github.com/hexgrad/kokoro
+repo_url: https://github.com/thewh1teagle/kokoro-onnx
+license: Apache-2.0
 requirements:
   min_vram_gb: 0
   recommended_vram_gb: 0
@@ -20,102 +29,157 @@ requirements:
   disk_gb: 1
   cpu_supported: true
   cpu_fast: true
-  platforms: ["linux", "windows"]
-  system_tools: ["uv"]
-
+  platforms:
+  - linux
+  - windows
+  system_tools:
+  - uv
 install:
   strategy: python_pkg
-  python_version: "3.11"
+  python_version: '3.11'
   torch_required: false
   onnxruntime_required: true
-  extra_packages: ["kokoro-onnx>=0.4.5", "soundfile>=0.12.1", "numpy>=1.26.0", "gradio>=5.0.0"]
-  bundled_runner: "kokoro_tts_runner.py"
-  verify_command: ["{python}", "-c", "import kokoro_onnx, soundfile; print('Kokoro-ONNX ready!')"]
-
+  extra_packages:
+  - kokoro-onnx>=0.4.5
+  - soundfile>=0.12.1
+  - numpy>=1.26.0
+  - gradio>=5.0.0
+  bundled_runner: kokoro_tts_runner.py
+  verify_command:
+  - '{python}'
+  - -c
+  - import kokoro_onnx, soundfile; print('Kokoro-ONNX ready!')
 models:
-  - id: kokoro-v1-int8
-    name: "Kokoro v1.0 INT8 (Ultra-Light · 88 MB)"
-    source: url
-    url: "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.int8.onnx"
-    filename: "kokoro-v1.0.int8.onnx"
-    dest_subdir: "kokoro"
-    size_gb: 0.09
-    min_vram_gb: 0
-    min_ram_gb: 2
-    default_for_tiers: ["cpu", "low"]
-    description: "Fastest quantized ONNX model — great for instant synthesis on any CPU."
-
-  - id: kokoro-v1-fp32
-    name: "Kokoro v1.0 Full Precision (310 MB)"
-    source: url
-    url: "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx"
-    filename: "kokoro-v1.0.onnx"
-    dest_subdir: "kokoro"
-    size_gb: 0.31
-    min_vram_gb: 0
-    min_ram_gb: 4
-    default_for_tiers: ["medium", "high", "ultra"]
-    description: "Full-precision ONNX checkpoint for maximum vocal fidelity."
-
-  - id: kokoro-voices
-    name: "Kokoro v1.0 Voice Pack (27 MB)"
-    source: url
-    url: "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin"
-    filename: "voices-v1.0.bin"
-    dest_subdir: "kokoro"
-    size_gb: 0.03
-    min_vram_gb: 0
-    min_ram_gb: 2
-    default_for_tiers: []
-    description: "Required voice embeddings pack (auto-downloaded on first synthesis)."
-
+- id: kokoro-v1-int8
+  name: Kokoro v1.0 INT8 (Ultra-Light · 88 MB)
+  source: url
+  url: https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.int8.onnx
+  filename: kokoro-v1.0.int8.onnx
+  dest_subdir: kokoro
+  size_gb: 0.09
+  min_vram_gb: 0
+  min_ram_gb: 2
+  default_for_tiers:
+  - cpu
+  - low
+  description: Fastest quantized ONNX model — great for instant synthesis on any CPU.
+- id: kokoro-v1-fp32
+  name: Kokoro v1.0 Full Precision (310 MB)
+  source: url
+  url: https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx
+  filename: kokoro-v1.0.onnx
+  dest_subdir: kokoro
+  size_gb: 0.31
+  min_vram_gb: 0
+  min_ram_gb: 4
+  default_for_tiers:
+  - medium
+  - high
+  - ultra
+  description: Full-precision ONNX checkpoint for maximum vocal fidelity.
+- id: kokoro-voices
+  name: Kokoro v1.0 Voice Pack (27 MB)
+  source: url
+  url: https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
+  filename: voices-v1.0.bin
+  dest_subdir: kokoro
+  size_gb: 0.03
+  min_vram_gb: 0
+  min_ram_gb: 2
+  default_for_tiers: []
+  description: Required voice embeddings pack (auto-downloaded on first synthesis).
 launch:
-  default_mode: terminal
+  default_mode: webui
   tier_args:
-    cpu: ["--provider", "cpu"]
-    low: ["--provider", "cuda"]
-    medium: ["--provider", "cuda"]
-    high: ["--provider", "cuda"]
-    ultra: ["--provider", "cuda"]
+    cpu:
+    - --provider
+    - cpu
+    low:
+    - --provider
+    - cuda
+    medium:
+    - --provider
+    - cuda
+    high:
+    - --provider
+    - cuda
+    ultra:
+    - --provider
+    - cuda
   modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch a local Gradio studio with instant in-browser audio playback.
+      command:
+      - '{python}'
+      - '{runner}'
+      - webui
+      - --models-dir
+      - '{models_dir}/kokoro'
+      - --output-dir
+      - '{output_dir}'
+      - --host
+      - '{host}'
+      - --port
+      - '{port}'
+      - '{tier_args}'
+      working_dir: space
+      default_port: 7862
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /
     terminal:
       kind: native_runner
-      label: "Terminal Voice Studio"
-      description: "Type text, select a voice & speed, and generate crisp local WAV audio."
-      command: ["{python}", "{runner}", "speak", "--models-dir", "{models_dir}/kokoro", "--output-dir", "{output_dir}", "{tier_args}"]
+      label: Terminal Voice Studio
+      description: Type text, select a voice & speed, and generate crisp local WAV audio.
+      command:
+      - '{python}'
+      - '{runner}'
+      - speak
+      - --models-dir
+      - '{models_dir}/kokoro'
+      - --output-dir
+      - '{output_dir}'
+      - '{tier_args}'
       working_dir: space
       output_type: audio
       inputs:
-        - name: text
-          label: "Text to Speak"
-          type: textarea
-          required: true
-          default: "Hello from LocalSpace! Everything is running completely locally on your machine."
-          placeholder: "Enter text to synthesize..."
-          flag: "--text"
-        - name: voice
-          label: "Voice Preset"
-          type: select
-          default: "af_heart"
-          options: ["af_heart", "af_bella", "af_nicole", "af_sarah", "am_adam", "am_michael", "bf_emma", "bm_george"]
-          flag: "--voice"
-        - name: speed
-          label: "Speaking Speed (0.5 - 2.0)"
-          type: number
-          default: "1.0"
-          flag: "--speed"
-        - name: lang
-          label: "Language Code"
-          type: select
-          default: "en-us"
-          options: ["en-us", "en-gb", "es", "fr-fr", "it", "ja", "cmn"]
-          flag: "--lang"
-    webui:
-      kind: webui
-      label: "Launch Voice WebUI"
-      description: "Launch a local Gradio studio with instant in-browser audio playback."
-      command: ["{python}", "{runner}", "webui", "--models-dir", "{models_dir}/kokoro", "--output-dir", "{output_dir}", "--host", "{host}", "--port", "{port}", "{tier_args}"]
-      working_dir: space
-      default_port: 7862
-      ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
-      health_path: "/"
+      - name: text
+        label: Text to Speak
+        type: textarea
+        required: true
+        default: Hello from LocalSpace! Everything is running completely locally on your machine.
+        placeholder: Enter text to synthesize...
+        flag: --text
+      - name: voice
+        label: Voice Preset
+        type: select
+        default: af_heart
+        options:
+        - af_heart
+        - af_bella
+        - af_nicole
+        - af_sarah
+        - am_adam
+        - am_michael
+        - bf_emma
+        - bm_george
+        flag: --voice
+      - name: speed
+        label: Speaking Speed (0.5 - 2.0)
+        type: number
+        default: '1.0'
+        flag: --speed
+      - name: lang
+        label: Language Code
+        type: select
+        default: en-us
+        options:
+        - en-us
+        - en-gb
+        - es
+        - fr-fr
+        - it
+        - ja
+        - cmn
+        flag: --lang

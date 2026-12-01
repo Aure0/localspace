@@ -1,17 +1,25 @@
 id: paddleocr-studio
-name: "PaddleOCR Studio"
-tagline: "Ultra-lightweight multilingual OCR & document text extractor (CPU rocket!)"
-description: |
-  Baidu's production-proven PP-OCR engine extracts text accurately from receipts, screenshots,
-  street signs, and scanned PDFs in 80+ languages using tiny sub-20MB models that fly on
-  standard laptop CPUs.
-category: ocr
-icon: "📄"
-tags: ["ocr", "paddleocr", "multilingual", "receipts", "text-extraction", "cpu-fast"]
-homepage: "https://github.com/PaddlePaddle/PaddleOCR"
-repo_url: "https://github.com/PaddlePaddle/PaddleOCR"
-license: "Apache-2.0"
+name: PaddleOCR Studio
+tagline: Ultra-lightweight multilingual OCR & document text extractor (CPU rocket!)
+description: 'Baidu''s production-proven PP-OCR engine extracts text accurately from receipts, screenshots,
 
+  street signs, and scanned PDFs in 80+ languages using tiny sub-20MB models that fly on
+
+  standard laptop CPUs.
+
+  '
+category: ocr
+icon: 📄
+tags:
+- ocr
+- paddleocr
+- multilingual
+- receipts
+- text-extraction
+- cpu-fast
+homepage: https://github.com/PaddlePaddle/PaddleOCR
+repo_url: https://github.com/PaddlePaddle/PaddleOCR
+license: Apache-2.0
 requirements:
   min_vram_gb: 0
   recommended_vram_gb: 0
@@ -19,21 +27,27 @@ requirements:
   disk_gb: 2
   cpu_supported: true
   cpu_fast: true
-  platforms: ["linux", "windows"]
-  system_tools: ["uv"]
-
+  platforms:
+  - linux
+  - windows
+  system_tools:
+  - uv
 install:
   strategy: python_pkg
-  python_version: "3.11"
+  python_version: '3.11'
   torch_required: false
-  extra_packages: ["paddlepaddle>=3.0.0", "paddleocr>=2.9.0"]
-  bundled_runner: "ocr_runner.py"
-  verify_command: ["{python}", "-c", "import paddleocr; print('PaddleOCR ready')"]
-
+  extra_packages:
+  - paddlepaddle>=3.0.0
+  - paddleocr>=2.9.0
+  - gradio>=4.44.0
+  bundled_runner: ocr_runner.py
+  verify_command:
+  - '{python}'
+  - -c
+  - import paddleocr; print('PaddleOCR ready')
 models: []
-
 launch:
-  default_mode: terminal
+  default_mode: webui
   tier_args:
     cpu: []
     low: []
@@ -41,23 +55,57 @@ launch:
     high: []
     ultra: []
   modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch PaddleOCR Studio with language switcher, angle classifier, polygon overlay &
+        confidence scores.
+      command:
+      - '{python}'
+      - '{runner}'
+      - --task
+      - paddleocr
+      - --webui
+      - --host
+      - '{host}'
+      - --port
+      - '{port}'
+      - --output-dir
+      - '{output_dir}'
+      working_dir: space
+      default_port: 7886
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /
     terminal:
       kind: native_runner
-      label: "Extract Text (OCR)"
-      description: "Run ultra-fast multilingual OCR on an image or scanned document."
-      command: ["{python}", "{runner}", "--task", "paddleocr", "--output-dir", "{output_dir}"]
+      label: Terminal CLI
+      description: Run ultra-fast multilingual OCR on an image or scanned document.
+      command:
+      - '{python}'
+      - '{runner}'
+      - --task
+      - paddleocr
+      - --output-dir
+      - '{output_dir}'
       working_dir: space
       output_type: text
       inputs:
-        - name: input_file
-          label: "Image File Path"
-          type: file
-          required: true
-          placeholder: "/path/to/receipt.jpg"
-          flag: "--input"
-        - name: lang
-          label: "Language Code"
-          type: select
-          default: "en"
-          options: ["en", "fr", "de", "es", "ch", "japan", "korean"]
-          flag: "--lang"
+      - name: input_file
+        label: Image File Path
+        type: file
+        required: true
+        placeholder: /path/to/receipt.jpg
+        flag: --input
+      - name: lang
+        label: Language Code
+        type: select
+        default: en
+        options:
+        - en
+        - fr
+        - de
+        - es
+        - ch
+        - japan
+        - korean
+        flag: --lang

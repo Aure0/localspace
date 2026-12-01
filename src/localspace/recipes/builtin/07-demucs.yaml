@@ -1,17 +1,25 @@
 id: demucs
-name: "Demucs Stem Separator"
-tagline: "Split any song into vocals, drums, bass, guitar, piano & other stems"
-description: |
-  Meta Research's Hybrid Transformer Demucs (HTDemucs) isolates individual musical stems
-  from any audio track with studio-grade clarity. Perfect for remixes, karaoke tracks,
-  sampling, or cleaning vocals before voice cloning. Runs natively inside your terminal.
-category: audio
-icon: "🎚"
-tags: ["audio", "stems", "vocals", "karaoke", "music", "separation"]
-homepage: "https://github.com/adefossez/demucs"
-repo_url: "https://github.com/adefossez/demucs"
-license: "MIT"
+name: Demucs Stem Separator
+tagline: Split any song into vocals, drums, bass, guitar, piano & other stems
+description: 'Meta Research''s Hybrid Transformer Demucs (HTDemucs) isolates individual musical stems
 
+  from any audio track with studio-grade clarity. Perfect for remixes, karaoke tracks,
+
+  sampling, or cleaning vocals before voice cloning. Runs natively inside your terminal.
+
+  '
+category: audio
+icon: 🎚
+tags:
+- audio
+- stems
+- vocals
+- karaoke
+- music
+- separation
+homepage: https://github.com/adefossez/demucs
+repo_url: https://github.com/adefossez/demucs
+license: MIT
 requirements:
   min_vram_gb: 0
   recommended_vram_gb: 4
@@ -19,59 +27,114 @@ requirements:
   disk_gb: 2
   cpu_supported: true
   cpu_fast: true
-  platforms: ["linux", "windows"]
-  system_tools: ["uv", "ffmpeg"]
-
+  platforms:
+  - linux
+  - windows
+  system_tools:
+  - uv
+  - ffmpeg
 install:
   strategy: python_pkg
-  python_version: "3.11"
+  python_version: '3.11'
   torch_required: true
-  torch_packages: ["torch", "torchaudio"]
-  extra_packages: ["demucs>=4.0.1", "soundfile>=0.12.1"]
-  bundled_runner: "demucs_runner.py"
-  verify_command: ["{python}", "-c", "import torch, demucs; print('Demucs ready · CUDA:', torch.cuda.is_available())"]
-
+  torch_packages:
+  - torch
+  - torchaudio
+  extra_packages:
+  - demucs>=4.0.1
+  - soundfile>=0.12.1
+  - gradio>=4.44.0
+  bundled_runner: demucs_runner.py
+  verify_command:
+  - '{python}'
+  - -c
+  - import torch, demucs; print('Demucs ready · CUDA:', torch.cuda.is_available())
 models: []
-
 launch:
-  default_mode: terminal
+  default_mode: webui
   tier_args:
-    cpu: ["--device", "cpu"]
-    low: ["--device", "cuda"]
-    medium: ["--device", "cuda"]
-    high: ["--device", "cuda"]
-    ultra: ["--device", "cuda"]
+    cpu:
+    - --device
+    - cpu
+    low:
+    - --device
+    - cuda
+    medium:
+    - --device
+    - cuda
+    high:
+    - --device
+    - cuda
+    ultra:
+    - --device
+    - cuda
   modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch Meta Demucs v4 Stem Separation Studio in a dedicated window with playable multi-track
+        players & live logs.
+      command:
+      - '{python}'
+      - '{runner}'
+      - --webui
+      - --host
+      - '{host}'
+      - --port
+      - '{port}'
+      - --output-dir
+      - '{output_dir}'
+      - '{tier_args}'
+      working_dir: space
+      default_port: 7866
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /
     terminal:
       kind: native_runner
-      label: "Terminal Stem Studio"
-      description: "Pick an audio track, choose 4-stem, 6-stem, or Karaoke vocals split, and separate."
-      command: ["{python}", "{runner}", "--output-dir", "{output_dir}", "{tier_args}"]
+      label: Terminal CLI
+      description: Pick an audio track, choose 4-stem, 6-stem, or Karaoke vocals split, and separate.
+      command:
+      - '{python}'
+      - '{runner}'
+      - --output-dir
+      - '{output_dir}'
+      - '{tier_args}'
       working_dir: space
       output_type: files
       inputs:
-        - name: input_file
-          label: "Audio Track Path"
-          type: file
-          required: true
-          placeholder: "/path/to/song.mp3 or track.wav"
-          flag: "--input"
-        - name: model
-          label: "Separation Model"
-          type: select
-          default: "htdemucs"
-          options: ["htdemucs", "htdemucs_ft", "htdemucs_6s", "mdx_extra"]
-          flag: "--model"
-          help: "htdemucs = fast 4-stem · htdemucs_ft = best quality · htdemucs_6s = adds guitar & piano."
-        - name: two_stems
-          label: "Isolate Single Stem Only (optional)"
-          type: select
-          default: "all"
-          options: ["all", "vocals", "drums", "bass"]
-          flag: "--two-stems"
-        - name: format
-          label: "Output Audio Format"
-          type: select
-          default: "wav"
-          options: ["wav", "mp3", "flac"]
-          flag: "--format"
+      - name: input_file
+        label: Audio Track Path
+        type: file
+        required: true
+        placeholder: /path/to/song.mp3 or track.wav
+        flag: --input
+      - name: model
+        label: Separation Model
+        type: select
+        default: htdemucs
+        options:
+        - htdemucs
+        - htdemucs_ft
+        - htdemucs_6s
+        - mdx_extra
+        flag: --model
+        help: htdemucs = fast 4-stem · htdemucs_ft = best quality · htdemucs_6s = adds guitar & piano.
+      - name: two_stems
+        label: Isolate Single Stem Only (optional)
+        type: select
+        default: all
+        options:
+        - all
+        - vocals
+        - drums
+        - bass
+        flag: --two-stems
+      - name: format
+        label: Output Audio Format
+        type: select
+        default: wav
+        options:
+        - wav
+        - mp3
+        - flac
+        flag: --format

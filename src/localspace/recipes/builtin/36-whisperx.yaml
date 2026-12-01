@@ -1,17 +1,25 @@
 id: whisperx
-name: "WhisperX Word-Aligned STT"
-tagline: "Batched Whisper transcription with wav2vec2 word-level timestamps & diarization"
-description: |
-  Upgrades Whisper with 70x batched CTranslate2 inference plus phoneme-level wav2vec2
-  alignment for pinpoint word timestamps and subtitle generation — ideal for podcasts,
-  interviews, and video editing.
-category: speech
-icon: "⏱"
-tags: ["speech", "stt", "whisperx", "timestamps", "diarization", "subtitles"]
-homepage: "https://github.com/m-bain/whisperX"
-repo_url: "https://github.com/m-bain/whisperX"
-license: "BSD-2-Clause"
+name: WhisperX Word-Aligned STT
+tagline: Batched Whisper transcription with wav2vec2 word-level timestamps & diarization
+description: 'Upgrades Whisper with 70x batched CTranslate2 inference plus phoneme-level wav2vec2
 
+  alignment for pinpoint word timestamps and subtitle generation — ideal for podcasts,
+
+  interviews, and video editing.
+
+  '
+category: speech
+icon: ⏱
+tags:
+- speech
+- stt
+- whisperx
+- timestamps
+- diarization
+- subtitles
+homepage: https://github.com/m-bain/whisperX
+repo_url: https://github.com/m-bain/whisperX
+license: BSD-2-Clause
 requirements:
   min_vram_gb: 0
   recommended_vram_gb: 4
@@ -19,46 +27,98 @@ requirements:
   disk_gb: 3
   cpu_supported: true
   cpu_fast: true
-  platforms: ["linux", "windows"]
-  system_tools: ["uv", "ffmpeg"]
-
+  platforms:
+  - linux
+  - windows
+  system_tools:
+  - uv
+  - ffmpeg
 install:
   strategy: python_pkg
-  python_version: "3.11"
+  python_version: '3.11'
   torch_required: true
-  torch_packages: ["torch", "torchaudio"]
-  extra_packages: ["whisperx>=3.3.0"]
-  bundled_runner: "audio_tasks_runner.py"
-  verify_command: ["{python}", "-c", "import whisperx, torch; print('WhisperX ready · CUDA:', torch.cuda.is_available())"]
-
+  torch_packages:
+  - torch
+  - torchaudio
+  extra_packages:
+  - whisperx>=3.3.0
+  - gradio>=4.44.0
+  bundled_runner: audio_tasks_runner.py
+  verify_command:
+  - '{python}'
+  - -c
+  - import whisperx, torch; print('WhisperX ready · CUDA:', torch.cuda.is_available())
 models: []
-
 launch:
-  default_mode: terminal
+  default_mode: webui
   tier_args:
-    cpu: ["--device", "cpu"]
-    low: ["--device", "cuda"]
-    medium: ["--device", "cuda"]
-    high: ["--device", "cuda"]
-    ultra: ["--device", "cuda"]
+    cpu:
+    - --device
+    - cpu
+    low:
+    - --device
+    - cuda
+    medium:
+    - --device
+    - cuda
+    high:
+    - --device
+    - cuda
+    ultra:
+    - --device
+    - cuda
   modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch WhisperX Studio with batched transcription, word-level alignment, speaker diarization
+        & SRT/JSON export.
+      command:
+      - '{python}'
+      - '{runner}'
+      - --task
+      - whisperx
+      - --webui
+      - --host
+      - '{host}'
+      - --port
+      - '{port}'
+      - --output-dir
+      - '{output_dir}'
+      - '{tier_args}'
+      working_dir: space
+      default_port: 7880
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /
     terminal:
       kind: native_runner
-      label: "Transcribe & Align Words"
-      description: "Transcribe audio/video with precise word-level timestamps saved as TXT & JSON."
-      command: ["{python}", "{runner}", "--task", "whisperx", "--output-dir", "{output_dir}", "{tier_args}"]
+      label: Terminal CLI
+      description: Transcribe audio/video with precise word-level timestamps saved as TXT & JSON.
+      command:
+      - '{python}'
+      - '{runner}'
+      - --task
+      - whisperx
+      - --output-dir
+      - '{output_dir}'
+      - '{tier_args}'
       working_dir: space
       output_type: text
       inputs:
-        - name: input_file
-          label: "Audio / Video File Path"
-          type: file
-          required: true
-          placeholder: "/path/to/interview.mp3"
-          flag: "--input"
-        - name: model
-          label: "Whisper Model Size"
-          type: select
-          default: "small"
-          options: ["tiny", "base", "small", "medium", "large-v3-turbo"]
-          flag: "--model"
+      - name: input_file
+        label: Audio / Video File Path
+        type: file
+        required: true
+        placeholder: /path/to/interview.mp3
+        flag: --input
+      - name: model
+        label: Whisper Model Size
+        type: select
+        default: small
+        options:
+        - tiny
+        - base
+        - small
+        - medium
+        - large-v3-turbo
+        flag: --model

@@ -1,17 +1,25 @@
 id: rife-interpolate
-name: "RIFE Frame Interpolation"
-tagline: "Real-time AI optical-flow frame-rate upscaling (24/30fps -> 60/120fps slow-mo)"
-description: |
-  Real-Time Intermediate Flow Estimation (ECCV 2022) smoothly doubles or quadruples video
-  frame rates and creates silky-smooth AI slow motion — a classic Visions of Chaos video
-  processing favorite that runs fast even on modest GPUs.
-category: video
-icon: "⏩"
-tags: ["video", "rife", "interpolation", "60fps", "slow-motion", "optical-flow"]
-homepage: "https://github.com/hzwer/ECCV2022-RIFE"
-repo_url: "https://github.com/hzwer/ECCV2022-RIFE"
-license: "MIT"
+name: RIFE Frame Interpolation
+tagline: Real-time AI optical-flow frame-rate upscaling (24/30fps -> 60/120fps slow-mo)
+description: 'Real-Time Intermediate Flow Estimation (ECCV 2022) smoothly doubles or quadruples video
 
+  frame rates and creates silky-smooth AI slow motion — a classic Visions of Chaos video
+
+  processing favorite that runs fast even on modest GPUs.
+
+  '
+category: video
+icon: ⏩
+tags:
+- video
+- rife
+- interpolation
+- 60fps
+- slow-motion
+- optical-flow
+homepage: https://github.com/hzwer/ECCV2022-RIFE
+repo_url: https://github.com/hzwer/ECCV2022-RIFE
+license: MIT
 requirements:
   min_vram_gb: 2
   recommended_vram_gb: 4
@@ -19,54 +27,102 @@ requirements:
   disk_gb: 2
   cpu_supported: true
   cpu_fast: false
-  platforms: ["linux", "windows"]
-  system_tools: ["uv", "git", "ffmpeg"]
-
+  platforms:
+  - linux
+  - windows
+  system_tools:
+  - uv
+  - git
+  - ffmpeg
 install:
   strategy: python_git
-  python_version: "3.11"
-  git_repo: "https://github.com/hzwer/ECCV2022-RIFE.git"
+  python_version: '3.11'
+  git_repo: https://github.com/hzwer/ECCV2022-RIFE.git
   torch_required: true
-  torch_packages: ["torch", "torchvision"]
-  requirements_files: ["requirements.txt"]
-  skip_packages: ["torch", "torchvision", "torchaudio"]
-  extra_packages: ["opencv-python-headless", "tqdm", "scikit-video", "numpy"]
-  verify_command: ["{python}", "-c", "import torch, cv2; print('RIFE environment ready')"]
-  post_install_notes: "Place pretrained RIFE v4 weights inside repo/train_log/ before running."
-
+  torch_packages:
+  - torch
+  - torchvision
+  requirements_files:
+  - requirements.txt
+  skip_packages:
+  - torch
+  - torchvision
+  - torchaudio
+  extra_packages:
+  - opencv-python-headless
+  - tqdm
+  - scikit-video
+  - numpy
+  - gradio>=4.44.0
+  verify_command:
+  - '{python}'
+  - -c
+  - import torch, cv2; print('RIFE environment ready')
+  post_install_notes: Place pretrained RIFE v4 weights inside repo/train_log/ before running.
+  bundled_runner: video_tasks_runner.py
 models: []
-
 launch:
-  default_mode: terminal
+  default_mode: webui
   tier_args:
     cpu: []
-    low: ["--fp16"]
-    medium: ["--fp16"]
-    high: ["--fp16"]
-    ultra: ["--fp16"]
+    low:
+    - --fp16
+    medium:
+    - --fp16
+    high:
+    - --fp16
+    ultra:
+    - --fp16
   modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch RIFE Optical-Flow Frame Interpolation Studio with video upload, 2x/4x/8x FPS
+        selector, UHD & FP16 toggles.
+      command:
+      - '{python}'
+      - '{runner}'
+      - --task
+      - rife
+      - --host
+      - '{host}'
+      - --port
+      - '{port}'
+      - --repo-dir
+      - '{repo}'
+      - --output-dir
+      - '{output_dir}'
+      working_dir: space
+      default_port: 7893
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /
     terminal:
       kind: native_runner
-      label: "Interpolate Video"
-      description: "Multiply video FPS (2x or 4x) for silky-smooth motion."
-      command: ["{python}", "{repo}/inference_video.py", "{tier_args}"]
+      label: Terminal CLI
+      description: Multiply video FPS (2x or 4x) for silky-smooth motion.
+      command:
+      - '{python}'
+      - '{repo}/inference_video.py'
+      - '{tier_args}'
       working_dir: repo
       output_type: files
       inputs:
-        - name: video
-          label: "Input Video File"
-          type: file
-          required: true
-          placeholder: "/path/to/clip.mp4"
-          flag: "--video"
-        - name: exp
-          label: "Interpolation Power (1=2x, 2=4x)"
-          type: select
-          default: "1"
-          options: ["1", "2"]
-          flag: "--exp"
-        - name: output
-          label: "Output Filename"
-          type: text
-          default: "interpolated_60fps.mp4"
-          flag: "--output"
+      - name: video
+        label: Input Video File
+        type: file
+        required: true
+        placeholder: /path/to/clip.mp4
+        flag: --video
+      - name: exp
+        label: Interpolation Power (1=2x, 2=4x)
+        type: select
+        default: '1'
+        options:
+        - '1'
+        - '2'
+        flag: --exp
+      - name: output
+        label: Output Filename
+        type: text
+        default: interpolated_60fps.mp4
+        flag: --output

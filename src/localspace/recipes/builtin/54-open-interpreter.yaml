@@ -1,17 +1,24 @@
 id: open-interpreter
-name: "Open Interpreter"
-tagline: "Natural-language local Python & data-analysis execution agent right in your terminal"
-description: |
-  Turns your local LLM into an interactive code-executing assistant that can plot datasets,
-  convert files, crunch CSVs, and automate desktop workflows in Python & shell — running
-  completely offline with llama.cpp or KoboldCpp.
-category: agents
-icon: "💻"
-tags: ["agents", "open-interpreter", "code-execution", "python", "automation"]
-homepage: "https://openinterpreter.com"
-repo_url: "https://github.com/openinterpreter/open-interpreter"
-license: "AGPL-3.0"
+name: Open Interpreter
+tagline: Natural-language local Python & data-analysis execution agent right in your terminal
+description: 'Turns your local LLM into an interactive code-executing assistant that can plot datasets,
 
+  convert files, crunch CSVs, and automate desktop workflows in Python & shell — running
+
+  completely offline with llama.cpp or KoboldCpp.
+
+  '
+category: agents
+icon: 💻
+tags:
+- agents
+- open-interpreter
+- code-execution
+- python
+- automation
+homepage: https://openinterpreter.com
+repo_url: https://github.com/openinterpreter/open-interpreter
+license: AGPL-3.0
 requirements:
   min_vram_gb: 0
   recommended_vram_gb: 0
@@ -19,22 +26,27 @@ requirements:
   disk_gb: 1
   cpu_supported: true
   cpu_fast: true
-  platforms: ["linux", "windows"]
-  system_tools: ["uv"]
-
+  platforms:
+  - linux
+  - windows
+  system_tools:
+  - uv
 install:
   strategy: python_pkg
-  python_version: "3.11"
+  python_version: '3.11'
   torch_required: false
-  extra_packages: ["open-interpreter>=0.4.0"]
-  bundled_runner: "agent_runner.py"
-  verify_command: ["{python}", "-c", "import interpreter; print('Open Interpreter ready')"]
-  post_install_notes: "Connects by default to local llama-cpp at http://127.0.0.1:8080/v1."
-
+  extra_packages:
+  - open-interpreter>=0.4.0
+  - gradio>=4.44.0
+  bundled_runner: agent_runner.py
+  verify_command:
+  - '{python}'
+  - -c
+  - import interpreter; print('Open Interpreter ready')
+  post_install_notes: Connects by default to local llama-cpp at http://127.0.0.1:8080/v1.
 models: []
-
 launch:
-  default_mode: terminal
+  default_mode: webui
   tier_args:
     cpu: []
     low: []
@@ -42,32 +54,60 @@ launch:
     high: []
     ultra: []
   modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch Open Interpreter Local Code Execution Studio with auto-run & offline controls
+        and live logs.
+      command:
+      - '{python}'
+      - '{runner}'
+      - --task
+      - open_interpreter
+      - --webui
+      - --host
+      - '{host}'
+      - --port
+      - '{port}'
+      - --output-dir
+      - '{output_dir}'
+      working_dir: space
+      default_port: 7890
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /
     terminal:
       kind: native_runner
-      label: "Run Local Interpreter"
-      description: "Send a coding, data, or file-processing request to Open Interpreter."
-      command: ["{python}", "{runner}", "--task", "open_interpreter", "--output-dir", "{output_dir}"]
+      label: Terminal CLI
+      description: Send a coding, data, or file-processing request to Open Interpreter.
+      command:
+      - '{python}'
+      - '{runner}'
+      - --task
+      - open_interpreter
+      - --output-dir
+      - '{output_dir}'
       working_dir: space
       output_type: text
       inputs:
-        - name: prompt
-          label: "Task Prompt"
-          type: textarea
-          required: true
-          default: "Write and run a Python snippet that prints the system Python version and top 5 largest files in the current folder."
-          flag: "--prompt"
-        - name: api_base
-          label: "Local OpenAI API URL"
-          type: text
-          default: "http://127.0.0.1:8080/v1"
-          flag: "--api-base"
-        - name: model
-          label: "Model ID"
-          type: text
-          default: "local-model"
-          flag: "--model"
-        - name: auto_run
-          label: "Auto-Approve Generated Code"
-          type: bool
-          default: false
-          flag: "--auto-run"
+      - name: prompt
+        label: Task Prompt
+        type: textarea
+        required: true
+        default: Write and run a Python snippet that prints the system Python version and top 5 largest
+          files in the current folder.
+        flag: --prompt
+      - name: api_base
+        label: Local OpenAI API URL
+        type: text
+        default: http://127.0.0.1:8080/v1
+        flag: --api-base
+      - name: model
+        label: Model ID
+        type: text
+        default: local-model
+        flag: --model
+      - name: auto_run
+        label: Auto-Approve Generated Code
+        type: bool
+        default: false
+        flag: --auto-run

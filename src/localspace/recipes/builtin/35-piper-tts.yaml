@@ -1,17 +1,25 @@
 id: piper-tts
-name: "Piper Neural TTS"
-tagline: "Blazing-fast 100% offline ONNX neural TTS across 30+ languages (CPU rocket!)"
-description: |
-  Built for low-latency embedded and desktop speech synthesis, Piper generates crisp
-  natural voices in over 30 languages faster than real-time on any CPU with tiny ~60MB
-  ONNX models — zero GPU required.
-category: speech
-icon: "🪶"
-tags: ["speech", "tts", "piper", "onnx", "multilingual", "cpu-fast"]
-homepage: "https://github.com/OHF-Voice/piper1-gpl"
-repo_url: "https://github.com/OHF-Voice/piper1-gpl"
-license: "GPL-3.0"
+name: Piper Neural TTS
+tagline: Blazing-fast 100% offline ONNX neural TTS across 30+ languages (CPU rocket!)
+description: 'Built for low-latency embedded and desktop speech synthesis, Piper generates crisp
 
+  natural voices in over 30 languages faster than real-time on any CPU with tiny ~60MB
+
+  ONNX models — zero GPU required.
+
+  '
+category: speech
+icon: 🪶
+tags:
+- speech
+- tts
+- piper
+- onnx
+- multilingual
+- cpu-fast
+homepage: https://github.com/OHF-Voice/piper1-gpl
+repo_url: https://github.com/OHF-Voice/piper1-gpl
+license: GPL-3.0
 requirements:
   min_vram_gb: 0
   recommended_vram_gb: 0
@@ -19,22 +27,27 @@ requirements:
   disk_gb: 1
   cpu_supported: true
   cpu_fast: true
-  platforms: ["linux", "windows"]
-  system_tools: ["uv"]
-
+  platforms:
+  - linux
+  - windows
+  system_tools:
+  - uv
 install:
   strategy: python_pkg
-  python_version: "3.11"
+  python_version: '3.11'
   torch_required: false
   onnxruntime_required: true
-  extra_packages: ["piper-tts>=1.3.0"]
-  bundled_runner: "audio_tasks_runner.py"
-  verify_command: ["{python}", "-c", "import piper; print('Piper Neural TTS ready')"]
-
+  extra_packages:
+  - piper-tts>=1.3.0
+  - gradio>=4.44.0
+  bundled_runner: audio_tasks_runner.py
+  verify_command:
+  - '{python}'
+  - -c
+  - import piper; print('Piper Neural TTS ready')
 models: []
-
 launch:
-  default_mode: terminal
+  default_mode: webui
   tier_args:
     cpu: []
     low: []
@@ -42,30 +55,61 @@ launch:
     high: []
     ultra: []
   modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch Piper Ultra-Fast Neural TTS Studio with 15+ multilingual voices, speed & prosody
+        sliders, and live logs.
+      command:
+      - '{python}'
+      - '{runner}'
+      - --task
+      - piper
+      - --webui
+      - --host
+      - '{host}'
+      - --port
+      - '{port}'
+      - --models-dir
+      - '{models_dir}'
+      - --output-dir
+      - '{output_dir}'
+      working_dir: space
+      default_port: 7878
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /
     terminal:
       kind: native_runner
-      label: "Speak Text (Offline ONNX)"
-      description: "Synthesize speech in milliseconds with instant terminal waveform preview."
-      command: ["{python}", "{runner}", "--task", "piper", "--models-dir", "{models_dir}", "--output-dir", "{output_dir}"]
+      label: Terminal CLI
+      description: Synthesize speech in milliseconds with instant terminal waveform preview.
+      command:
+      - '{python}'
+      - '{runner}'
+      - --task
+      - piper
+      - --models-dir
+      - '{models_dir}'
+      - --output-dir
+      - '{output_dir}'
       working_dir: space
       output_type: audio
       inputs:
-        - name: prompt
-          label: "Text to Synthesize"
-          type: textarea
-          required: true
-          default: "Hello from Piper Neural TTS running offline inside LocalSpace."
-          flag: "--prompt"
-        - name: voice
-          label: "Voice Preset"
-          type: select
-          default: "en_US-lessac-medium"
-          options:
-            - "en_US-lessac-medium"
-            - "en_US-amy-medium"
-            - "en_US-ryan-medium"
-            - "en_GB-alba-medium"
-            - "fr_FR-siwis-medium"
-            - "de_DE-thorsten-medium"
-            - "es_ES-davefx-medium"
-          flag: "--voice"
+      - name: prompt
+        label: Text to Synthesize
+        type: textarea
+        required: true
+        default: Hello from Piper Neural TTS running offline inside LocalSpace.
+        flag: --prompt
+      - name: voice
+        label: Voice Preset
+        type: select
+        default: en_US-lessac-medium
+        options:
+        - en_US-lessac-medium
+        - en_US-amy-medium
+        - en_US-ryan-medium
+        - en_GB-alba-medium
+        - fr_FR-siwis-medium
+        - de_DE-thorsten-medium
+        - es_ES-davefx-medium
+        flag: --voice

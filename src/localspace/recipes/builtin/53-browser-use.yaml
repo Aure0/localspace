@@ -1,17 +1,24 @@
 id: browser-use
-name: "Browser-Use AI Agent"
-tagline: "Autonomous Playwright browser automation driven by your local or OpenAI LLM"
-description: |
-  Make websites accessible to AI agents! Browser-Use pairs Playwright browser control with
-  DOM parsing so an LLM can search, click, fill forms, compare data, and extract structured
-  information automatically.
-category: agents
-icon: "🧭"
-tags: ["agents", "browser-use", "automation", "playwright", "web-agent"]
-homepage: "https://browser-use.com"
-repo_url: "https://github.com/browser-use/browser-use"
-license: "MIT"
+name: Browser-Use AI Agent
+tagline: Autonomous Playwright browser automation driven by your local or OpenAI LLM
+description: 'Make websites accessible to AI agents! Browser-Use pairs Playwright browser control with
 
+  DOM parsing so an LLM can search, click, fill forms, compare data, and extract structured
+
+  information automatically.
+
+  '
+category: agents
+icon: 🧭
+tags:
+- agents
+- browser-use
+- automation
+- playwright
+- web-agent
+homepage: https://browser-use.com
+repo_url: https://github.com/browser-use/browser-use
+license: MIT
 requirements:
   min_vram_gb: 0
   recommended_vram_gb: 0
@@ -19,22 +26,29 @@ requirements:
   disk_gb: 2
   cpu_supported: true
   cpu_fast: true
-  platforms: ["linux", "windows"]
-  system_tools: ["uv"]
-
+  platforms:
+  - linux
+  - windows
+  system_tools:
+  - uv
 install:
   strategy: python_pkg
-  python_version: "3.11"
+  python_version: '3.11'
   torch_required: false
-  extra_packages: ["browser-use>=0.2.0", "playwright"]
-  bundled_runner: "agent_runner.py"
-  verify_command: ["{python}", "-c", "import browser_use; print('Browser-Use ready')"]
-  post_install_notes: "Run `playwright install chromium` inside this Space venv if Chromium is not yet downloaded."
-
+  extra_packages:
+  - browser-use>=0.2.0
+  - playwright
+  - gradio>=4.44.0
+  bundled_runner: agent_runner.py
+  verify_command:
+  - '{python}'
+  - -c
+  - import browser_use; print('Browser-Use ready')
+  post_install_notes: Run `playwright install chromium` inside this Space venv if Chromium is not yet
+    downloaded.
 models: []
-
 launch:
-  default_mode: terminal
+  default_mode: webui
   tier_args:
     cpu: []
     low: []
@@ -42,32 +56,59 @@ launch:
     high: []
     ultra: []
   modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch Browser-Use Autonomous Web Agent Studio with task controls, live browser action
+        logs & reports.
+      command:
+      - '{python}'
+      - '{runner}'
+      - --task
+      - browser_use
+      - --webui
+      - --host
+      - '{host}'
+      - --port
+      - '{port}'
+      - --output-dir
+      - '{output_dir}'
+      working_dir: space
+      default_port: 7889
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /
     terminal:
       kind: native_runner
-      label: "Run Browser Task"
-      description: "Execute an automated browser research or extraction workflow."
-      command: ["{python}", "{runner}", "--task", "browser_use", "--output-dir", "{output_dir}"]
+      label: Terminal CLI
+      description: Execute an automated browser research or extraction workflow.
+      command:
+      - '{python}'
+      - '{runner}'
+      - --task
+      - browser_use
+      - --output-dir
+      - '{output_dir}'
       working_dir: space
       output_type: text
       inputs:
-        - name: prompt
-          label: "Browser Automation Goal"
-          type: textarea
-          required: true
-          default: "Visit https://news.ycombinator.com and summarize the top 5 open-source AI links."
-          flag: "--prompt"
-        - name: api_base
-          label: "OpenAI-Compatible API URL"
-          type: text
-          default: "http://127.0.0.1:8080/v1"
-          flag: "--api-base"
-        - name: model
-          label: "Model ID"
-          type: text
-          default: "local-model"
-          flag: "--model"
-        - name: max_steps
-          label: "Max Agent Steps"
-          type: number
-          default: "10"
-          flag: "--max-steps"
+      - name: prompt
+        label: Browser Automation Goal
+        type: textarea
+        required: true
+        default: Visit https://news.ycombinator.com and summarize the top 5 open-source AI links.
+        flag: --prompt
+      - name: api_base
+        label: OpenAI-Compatible API URL
+        type: text
+        default: http://127.0.0.1:8080/v1
+        flag: --api-base
+      - name: model
+        label: Model ID
+        type: text
+        default: local-model
+        flag: --model
+      - name: max_steps
+        label: Max Agent Steps
+        type: number
+        default: '10'
+        flag: --max-steps

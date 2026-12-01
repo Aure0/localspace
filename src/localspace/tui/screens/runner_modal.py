@@ -48,7 +48,7 @@ class RunnerModal(ModalScreen[None]):
         self._compat = compat
         self._proc: asyncio.subprocess.Process | None = None
         self._run_task: asyncio.Task[None] | None = None
-        self._running = False
+        self._space_running = False
 
     def compose(self) -> ComposeResult:
         glyph = CATEGORY_GLYPHS.get(self._recipe.category, "✦")
@@ -56,9 +56,9 @@ class RunnerModal(ModalScreen[None]):
         form_widgets: list[Any] = []
         for inp in self._mode.inputs:
             req_mark = " *" if inp.required else ""
-            form_widgets.append(Static(f"{inp.label}{req_mark}", classes="form-field-label"))
+            form_widgets.append(Static(Text(f"{inp.label}{req_mark}"), classes="form-field-label"))
             if inp.help:
-                form_widgets.append(Static(inp.help, classes="form-field-help"))
+                form_widgets.append(Static(Text(inp.help), classes="form-field-help"))
             wid = f"field-{inp.name}"
             if inp.type == "select":
                 opts = [(opt, opt) for opt in inp.options]
@@ -150,31 +150,32 @@ class RunnerModal(ModalScreen[None]):
         return values, errors
 
     async def _execute_runner(self) -> None:
-        values, errors = self._collect_inputs()
         log = self.query_one("#runner-log", RichLog)
         preview = self.query_one("#runner-preview", Static)
-
-        if errors:
-            for e in errors:
-                log.write(f"⚠ {e}")
-            return
-
-        cmd, cwd, env = resolve_launch_command(
-            recipe=self._recipe,
-            mode=self._mode,
-            compat=self._compat,
-            input_values=values,
-        )
-
-        self._running = True
+        self._space_running = True
         self.query_one("#btn-runner-go", Button).disabled = True
         self.query_one("#btn-runner-stop", Button).disabled = False
         preview.update("")
         log.clear()
-        log.write(f"$ {' '.join(cmd)}")
 
         outputs: list[Path] = []
         try:
+            values, errors = self._collect_inputs()
+            if errors:
+                for e in errors:
+                    log.write(f"! {e}")
+                return
+
+            cmd, cwd, env = resolve_launch_command(
+                recipe=self._recipe,
+                mode=self._mode,
+                compat=self._compat,
+                input_values=values,
+            )
+            env["PYTHONUNBUFFERED"] = "1"
+            log.write(f"$ {' '.join(cmd)}")
+            log.write(f"Working directory: {cwd}")
+
             kwargs: dict[str, Any] = {}
             if is_windows():
                 kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
@@ -212,7 +213,7 @@ class RunnerModal(ModalScreen[None]):
             if self.is_mounted:
                 log.write(f"✖ Error: {exc}")
         finally:
-            self._running = False
+            self._space_running = False
             self._proc = None
             if self.is_mounted:
                 self.query_one("#btn-runner-go", Button).disabled = False
@@ -251,7 +252,7 @@ class RunnerModal(ModalScreen[None]):
             self._run_task.cancel()
 
     async def on_button_pressed(self, event: Button.Pressed) -> None:
-        if event.button.id == "btn-runner-go" and not self._running:
+        if event.button.id == "btn-runner-go" and not self._space_running:
             self._run_task = asyncio.create_task(self._execute_runner())
         elif event.button.id == "btn-runner-stop":
             await self._stop_proc()

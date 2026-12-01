@@ -5,6 +5,23 @@ All notable changes to **LocalSpace** are documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/) and updates its
 documentation in [`docs/`](docs/README.md) alongside every feature, recipe, or CLI change.
 
+## [0.3.0] - 2026-12-01
+
+### Added (Full Standalone HuggingFace-Spaces / VoC Studio Architecture)
+- **Full Creator-Grade Local Studios Across 54/55 Spaces**: Upgraded all 31 previously terminal-only Spaces to launch dedicated, interactive Gradio Studio WebUIs by default (`↗ Launch Studio`) with drag-and-drop file/image/audio/video uploaders, full creator & Visions-of-Chaos parameters, playable media outputs, download buttons, and zero manual file-path typing (while retaining `▶ Terminal CLI` as a secondary mode):
+  - **Face Restore Studio (`codeformer-restore`)**: GFPGAN v1.4, GFPGAN v1.3, CodeFormer (with fidelity weight `w` slider), RestoreFormer, and tiled Real-ESRGAN x2/x4 background upscaling — plus OpenCV face detection, feathered elliptical paste-back, Lab color matching, interactive Before/After `ImageSlider`, detected faces gallery, and PNG/JPG/WEBP export.
+  - **Suno Bark Generative Audio Studio (`bark-audio`)**: 130+ multilingual speaker presets across 13 languages, 1-click expression tag chips (`[laughter]`, `[laughs]`, `[sighs]`, `[music]`, `[gasps]`, `♪ ... ♪`, etc.), Semantic/Coarse/Fine temperature sliders, Min EOS probability, automatic long-form sentence chunking (>13s) with configurable silence gap, reproducible seeds, and Low-VRAM CPU offload.
+  - **All Other Vision, Audio, Speech, Video, Document/OCR & Agent Studios**: Rebuilt `vision_tasks_runner.py` (SAM 2.1 click-to-segment + auto-everything, Florence-2 all 10 tasks + bbox overlays, CLIP Interrogator, YOLO11), `audio_tasks_runner.py` (MusicGen, Chatterbox TTS voice cloning, Piper TTS, WhisperX alignment/diarization, UVR Audio Separator, DeepFilterNet3), `demucs_runner.py` (multi-stem players), `ocr_runner.py` (Docling, Marker PDF, Surya OCR, PaddleOCR, MarkItDown), `agent_runner.py` (SmolAgents, Browser-Use, Open Interpreter, Aider AI Coder), `video_tasks_runner.py` (LTX-Video T2V/I2V, RIFE 2x/4x/8x interpolation), plus upgraded `upscale_cutout_runner.py`, `kokoro_tts_runner.py`, `faster_whisper_runner.py`, `diffusers_studio_runner.py`, and `transformers_chat_runner.py`.
+- **Shared Studio Framework (`src/localspace/runners/_studio_kit.py`)**: Gives every Studio a unified Tokyo Night dark theme, live-updating **Real-Time Space Logs & Runtime Console** (teeing stdout/stderr + download progress + timings + GPU/CPU telemetry), **1-click Open Outputs Folder** button, and Gradio 4/5/6 compatibility.
+- **Standalone Desktop App Window Launcher (`src/localspace/engine/browser.py`)**: Automatically opens launched Spaces in a clean standalone app window (`msedge.exe --app=<url>` / `chrome` / `brave` with browser fallback), controlled via `auto_open_browser` (now enabled by default) and `open_in_app_window` in Global Settings (`Tab 5`) and CLI (`localspace config`).
+- **Ultra-Verbose Installation & Auto-Return Flow (`installer.py`, `install_modal.py`)**: Timestamped step headers, full hardware/CUDA/URL diagnostics, live `git clone --progress` and filtered `uv pip install -v` resolution/download/package streams, post-install Python/PyTorch/Gradio/CUDA runtime report, persistent log files (`~/.localspace/logs/install-<id>.log`), live elapsed timer, and an automatic 3-second return to the Space's page on success (with **`⏸ Inspect Logs`** pause option).
+- **Automatic Runner Sync & One-Time Gradio Self-Heal (`process.py`)**: Launching any previously installed v0.2 Space automatically syncs the newest Studio runner + `_studio_kit.py` and installs `gradio` into its venv if missing.
+
+### Fixed
+- **Critical `RunnerModal` Silent No-Op Bug**: Fixed `self._running` colliding with Textual's internal `MessagePump._running` attribute in `RunnerModal` and `SpaceDetailPanel`, which previously caused clicking `▶ Run Space` to do nothing silently.
+- **Rich Markup Swallowing Field Labels**: Escaped dynamic `InputFieldSpec` labels in `RunnerModal` with `Text(...)` so brackets like `[laughter]` and `[music]` render verbatim instead of disappearing as Rich markup tags.
+- **Premature Ready Detection**: Fixed Studio launch ready signal timing so standalone windows only open once Gradio/uvicorn has actually bound its port.
+
 ## [0.2.1] - 2026-11-30
 
 ### Improved (Studio-Grade TUI & CLI Visual Polish)

@@ -1,17 +1,24 @@
 id: ltx-video
-name: "LTX-Video Studio"
-tagline: "Lightricks' fast DiT text-to-video & image-to-video generator"
-description: |
-  The first DiT-based video model capable of generating high-quality 24fps video faster
-  than real-time on consumer GPUs. Supports text prompts, image conditioning, and smooth
-  camera motion right from LocalSpace's terminal runner.
-category: video
-icon: "⚡"
-tags: ["video", "ltx-video", "lightricks", "text-to-video", "fast"]
-homepage: "https://github.com/Lightricks/LTX-Video"
-repo_url: "https://github.com/Lightricks/LTX-Video"
-license: "Apache-2.0"
+name: LTX-Video Studio
+tagline: Lightricks' fast DiT text-to-video & image-to-video generator
+description: 'The first DiT-based video model capable of generating high-quality 24fps video faster
 
+  than real-time on consumer GPUs. Supports text prompts, image conditioning, and smooth
+
+  camera motion right from LocalSpace''s terminal runner.
+
+  '
+category: video
+icon: ⚡
+tags:
+- video
+- ltx-video
+- lightricks
+- text-to-video
+- fast
+homepage: https://github.com/Lightricks/LTX-Video
+repo_url: https://github.com/Lightricks/LTX-Video
+license: Apache-2.0
 requirements:
   min_vram_gb: 8
   recommended_vram_gb: 12
@@ -19,59 +26,113 @@ requirements:
   disk_gb: 12
   cpu_supported: false
   cpu_fast: false
-  platforms: ["linux", "windows"]
-  system_tools: ["uv", "git", "ffmpeg"]
-
+  platforms:
+  - linux
+  - windows
+  system_tools:
+  - uv
+  - git
+  - ffmpeg
 install:
   strategy: python_git
-  python_version: "3.11"
-  git_repo: "https://github.com/Lightricks/LTX-Video.git"
+  python_version: '3.11'
+  git_repo: https://github.com/Lightricks/LTX-Video.git
   torch_required: true
-  torch_packages: ["torch", "torchvision", "torchaudio"]
-  extra_packages: ["diffusers>=0.32.0", "transformers>=4.46.0", "accelerate>=1.0.0", "sentencepiece", "imageio[ffmpeg]", "einops", "huggingface-hub"]
+  torch_packages:
+  - torch
+  - torchvision
+  - torchaudio
+  extra_packages:
+  - diffusers>=0.32.0
+  - transformers>=4.46.0
+  - accelerate>=1.0.0
+  - sentencepiece
+  - imageio[ffmpeg]
+  - einops
+  - huggingface-hub
+  - gradio>=4.44.0
   editable_no_deps: true
-  verify_command: ["{python}", "-c", "import torch, ltx_video; print('LTX-Video ready')"]
-
+  verify_command:
+  - '{python}'
+  - -c
+  - import torch, ltx_video; print('LTX-Video ready')
+  bundled_runner: video_tasks_runner.py
 models: []
-
 launch:
-  default_mode: terminal
+  default_mode: webui
   tier_args:
     cpu: []
-    low: ["--offload_to_cpu"]
-    medium: ["--offload_to_cpu"]
+    low:
+    - --offload_to_cpu
+    medium:
+    - --offload_to_cpu
     high: []
     ultra: []
   modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Launch Lightricks LTX-Video DiT Studio (Text-to-Video & Image-to-Video) with resolution,
+        FPS, CFG, seeds & MP4 player.
+      command:
+      - '{python}'
+      - '{runner}'
+      - --task
+      - ltx
+      - --host
+      - '{host}'
+      - --port
+      - '{port}'
+      - --output-dir
+      - '{output_dir}'
+      working_dir: space
+      default_port: 7892
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /
     terminal:
       kind: native_runner
-      label: "Generate Video"
-      description: "Generate an MP4 video clip from a text prompt or starting image."
-      command: ["{python}", "{repo}/inference.py", "--output_path", "{output_dir}", "{tier_args}"]
+      label: Terminal CLI
+      description: Generate an MP4 video clip from a text prompt or starting image.
+      command:
+      - '{python}'
+      - '{repo}/inference.py'
+      - --output_path
+      - '{output_dir}'
+      - '{tier_args}'
       working_dir: repo
       output_type: files
       inputs:
-        - name: prompt
-          label: "Video Prompt"
-          type: textarea
-          required: true
-          default: "A glowing lantern floating down a misty mountain river at dusk, cinematic 24fps"
-          flag: "--prompt"
-        - name: height
-          label: "Height"
-          type: select
-          default: "480"
-          options: ["480", "512", "704"]
-          flag: "--height"
-        - name: width
-          label: "Width"
-          type: select
-          default: "704"
-          options: ["704", "768", "1216"]
-          flag: "--width"
-        - name: num_frames
-          label: "Frames"
-          type: select
-          default: "65"
-          options: ["41", "65", "97", "121"]
-          flag: "--num_frames"
+      - name: prompt
+        label: Video Prompt
+        type: textarea
+        required: true
+        default: A glowing lantern floating down a misty mountain river at dusk, cinematic 24fps
+        flag: --prompt
+      - name: height
+        label: Height
+        type: select
+        default: '480'
+        options:
+        - '480'
+        - '512'
+        - '704'
+        flag: --height
+      - name: width
+        label: Width
+        type: select
+        default: '704'
+        options:
+        - '704'
+        - '768'
+        - '1216'
+        flag: --width
+      - name: num_frames
+        label: Frames
+        type: select
+        default: '65'
+        options:
+        - '41'
+        - '65'
+        - '97'
+        - '121'
+        flag: --num_frames

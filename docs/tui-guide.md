@@ -8,7 +8,7 @@ localspace
 lspace --theme catppuccin-mocha
 ```
 
-![LocalSpace v0.2 3-Pane Spaces Hub](assets/tui-spaces.png)
+![LocalSpace v0.3.0 3-Pane Spaces Hub](assets/tui-spaces.png)
 
 ---
 
@@ -19,10 +19,10 @@ Press **`1`–`5`** (or click tab headers with your mouse) to switch instantly:
 | Key | Tab | Purpose |
 |---|---|---|
 | `1` | **✦ Spaces** | 3-Pane Category Rail, 55-Space Catalog, Hardware Fit & Sort filters, Space Inspector, ★ Favorites, `⚙ Settings`, Launch Profiles, and `✎ Fork YAML` |
-| `2` | **▶ Running** | Live process supervisor for active WebUIs & servers with real-time streaming logs, URL launcher, and clean Stop / Stop All |
+| `2` | **▶ Running** | Live process supervisor for active Studio WebUIs & servers with real-time streaming logs, `↗ Open Window` launcher, persistent log paths, and clean Stop / Stop All |
 | `3` | **⚡ Hardware** | Live CPU, RAM, and GPU/VRAM rolling sparklines, complete System Doctor specs, and 1-click toolchain bootstrapper (`uv` & portable `ffmpeg`) |
 | `4` | **📦 Models** | Shared Local Model Vault (`~/.localspace/models/`) with disk usage totals, resumable downloads, and 1-click deletion |
-| `5` | **⚙ Settings** | Categorized Global Settings dashboard (themes, GPU/CUDA wheel override, storage paths, tokens, HF mirror, proxy, JSON export/import) |
+| `5` | **⚙ Settings** | Categorized Global Settings dashboard (themes, Standalone App Window & Auto-Open switches, GPU/CUDA wheel override, storage paths, tokens, HF mirror, proxy, JSON export/import) |
 
 ---
 
@@ -38,7 +38,8 @@ Press **`1`–`5`** (or click tab headers with your mouse) to switch instantly:
 3. **Middle Pane — Space List**:
    - Shows `★` for starred Favorites, `⚙` for Spaces with custom settings or Launch Profiles, status glyph (`▶` running, `✓` installed, `!` repair, `○` available), and color-coded hardware compatibility pill.
 4. **Right Pane — Space Inspector**:
-   - **Primary Action Bar**: Install / Repair / Launch (Native Terminal, Terminal Chat, or WebUI) / Stop / Reinstall / Uninstall.
+   - **Verbose Install & Auto-Return**: Clicking **⬇ Install** opens a live, timestamped verbose installation log (`~/.localspace/logs/install-<id>.log`) with elapsed timer; on completion it shows a success banner and automatically returns to the Space's page after 3 seconds (or click **⏸ Inspect Logs** to pause).
+   - **Primary Action Bar**: Install / Repair / **↗ Launch Studio** (opens a dedicated standalone desktop Studio window with full controls & live logs) / **▶ Terminal CLI** / Stop / Reinstall / Uninstall.
    - **Customization Utility Bar**: `★ Starred` toggle (`f`), `⚙ Settings` modal (`s`), `✎ Fork YAML`, and an inline **Launch Profile** quick-switcher whenever profiles are saved on the Space.
    - **Hardware Fit & Effective Configuration**: Shows effective backend, VRAM tier, combined auto-tuned + custom CLI flags, resolved endpoint URL, active overrides, and downloadable models.
 

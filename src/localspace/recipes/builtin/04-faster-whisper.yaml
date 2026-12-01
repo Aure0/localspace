@@ -1,18 +1,27 @@
 id: faster-whisper
-name: "Faster-Whisper"
-tagline: "4x faster local speech-to-text transcription (SRT, VTT, TXT)"
-description: |
-  Powered by SYSTRAN/faster-whisper (CTranslate2). Transcribes audio and video files
-  in 99+ languages up to 4x faster than original Whisper with lower memory usage.
-  Auto-selects FP16 on CUDA or INT8 on CPU, with both a native terminal transcriber
-  and an optional local Gradio WebUI.
-category: speech
-icon: "🎙"
-tags: ["whisper", "stt", "transcription", "subtitles", "audio", "cpu-friendly"]
-homepage: "https://github.com/SYSTRAN/faster-whisper"
-repo_url: "https://github.com/SYSTRAN/faster-whisper"
-license: "MIT"
+name: Faster-Whisper
+tagline: 4x faster local speech-to-text transcription (SRT, VTT, TXT)
+description: 'Powered by SYSTRAN/faster-whisper (CTranslate2). Transcribes audio and video files
 
+  in 99+ languages up to 4x faster than original Whisper with lower memory usage.
+
+  Auto-selects FP16 on CUDA or INT8 on CPU, with both a native terminal transcriber
+
+  and an optional local Gradio WebUI.
+
+  '
+category: speech
+icon: 🎙
+tags:
+- whisper
+- stt
+- transcription
+- subtitles
+- audio
+- cpu-friendly
+homepage: https://github.com/SYSTRAN/faster-whisper
+repo_url: https://github.com/SYSTRAN/faster-whisper
+license: MIT
 requirements:
   min_vram_gb: 0
   recommended_vram_gb: 4
@@ -20,95 +29,155 @@ requirements:
   disk_gb: 2
   cpu_supported: true
   cpu_fast: true
-  platforms: ["linux", "windows"]
-  system_tools: ["uv", "ffmpeg"]
-
+  platforms:
+  - linux
+  - windows
+  system_tools:
+  - uv
+  - ffmpeg
 install:
   strategy: python_pkg
-  python_version: "3.11"
+  python_version: '3.11'
   torch_required: false
-  extra_packages: ["faster-whisper>=1.1.0", "gradio>=5.0.0"]
-  bundled_runner: "faster_whisper_runner.py"
-  verify_command: ["{python}", "-c", "import faster_whisper; print('faster-whisper', faster_whisper.__version__)"]
-
+  extra_packages:
+  - faster-whisper>=1.1.0
+  - gradio>=5.0.0
+  bundled_runner: faster_whisper_runner.py
+  verify_command:
+  - '{python}'
+  - -c
+  - import faster_whisper; print('faster-whisper', faster_whisper.__version__)
 models:
-  - id: whisper-small
-    name: "Whisper Small (Fast & Accurate · 480 MB)"
-    source: huggingface
-    repo_id: "Systran/faster-whisper-small"
-    allow_patterns: ["*.bin", "*.json", "*.txt"]
-    dest_subdir: "whisper/small"
-    size_gb: 0.5
-    min_vram_gb: 0
-    min_ram_gb: 4
-    default_for_tiers: ["cpu", "low"]
-    description: "Great accuracy-to-speed balance on laptops and CPU-only systems."
-
-  - id: whisper-large-v3-turbo
-    name: "Whisper Large-v3-Turbo (SOTA · 1.6 GB)"
-    source: huggingface
-    repo_id: "mobiuslabsgmbh/faster-whisper-large-v3-turbo"
-    allow_patterns: ["*.bin", "*.json", "*.txt"]
-    dest_subdir: "whisper/large-v3-turbo"
-    size_gb: 1.6
-    min_vram_gb: 4
-    min_ram_gb: 8
-    default_for_tiers: ["medium", "high", "ultra"]
-    description: "Near-human accuracy at turbo speed on NVIDIA CUDA GPUs."
-
+- id: whisper-small
+  name: Whisper Small (Fast & Accurate · 480 MB)
+  source: huggingface
+  repo_id: Systran/faster-whisper-small
+  allow_patterns:
+  - '*.bin'
+  - '*.json'
+  - '*.txt'
+  dest_subdir: whisper/small
+  size_gb: 0.5
+  min_vram_gb: 0
+  min_ram_gb: 4
+  default_for_tiers:
+  - cpu
+  - low
+  description: Great accuracy-to-speed balance on laptops and CPU-only systems.
+- id: whisper-large-v3-turbo
+  name: Whisper Large-v3-Turbo (SOTA · 1.6 GB)
+  source: huggingface
+  repo_id: mobiuslabsgmbh/faster-whisper-large-v3-turbo
+  allow_patterns:
+  - '*.bin'
+  - '*.json'
+  - '*.txt'
+  dest_subdir: whisper/large-v3-turbo
+  size_gb: 1.6
+  min_vram_gb: 4
+  min_ram_gb: 8
+  default_for_tiers:
+  - medium
+  - high
+  - ultra
+  description: Near-human accuracy at turbo speed on NVIDIA CUDA GPUs.
 launch:
-  default_mode: terminal
+  default_mode: webui
   tier_args:
-    cpu: ["--device", "cpu", "--compute-type", "int8"]
-    low: ["--device", "cuda", "--compute-type", "int8_float16"]
-    medium: ["--device", "cuda", "--compute-type", "float16"]
-    high: ["--device", "cuda", "--compute-type", "float16"]
-    ultra: ["--device", "cuda", "--compute-type", "float16"]
+    cpu:
+    - --device
+    - cpu
+    - --compute-type
+    - int8
+    low:
+    - --device
+    - cuda
+    - --compute-type
+    - int8_float16
+    medium:
+    - --device
+    - cuda
+    - --compute-type
+    - float16
+    high:
+    - --device
+    - cuda
+    - --compute-type
+    - float16
+    ultra:
+    - --device
+    - cuda
+    - --compute-type
+    - float16
   modes:
+    webui:
+      kind: webui
+      label: Launch Studio
+      description: Open a clean local Gradio drag-and-drop transcription interface.
+      command:
+      - '{python}'
+      - '{runner}'
+      - webui
+      - --host
+      - '{host}'
+      - --port
+      - '{port}'
+      - --output-dir
+      - '{output_dir}'
+      - '{tier_args}'
+      working_dir: space
+      default_port: 7861
+      ready_pattern: Running on local URL|Studio server ready
+      health_path: /
     terminal:
       kind: native_runner
-      label: "Terminal Transcriber"
-      description: "Transcribe any audio/video file right inside the terminal and export TXT/SRT/VTT."
-      command: ["{python}", "{runner}", "transcribe", "--output-dir", "{output_dir}", "{tier_args}"]
+      label: Terminal Transcriber
+      description: Transcribe any audio/video file right inside the terminal and export TXT/SRT/VTT.
+      command:
+      - '{python}'
+      - '{runner}'
+      - transcribe
+      - --output-dir
+      - '{output_dir}'
+      - '{tier_args}'
       working_dir: space
       output_type: text
       inputs:
-        - name: input_file
-          label: "Audio / Video File Path"
-          type: file
-          required: true
-          placeholder: "/path/to/audio.mp3 or recording.wav"
-          flag: "--input"
-          help: "Supports MP3, WAV, FLAC, M4A, MP4, MKV via bundled ffmpeg."
-        - name: model
-          label: "Whisper Model"
-          type: select
-          default: "small"
-          options: ["tiny", "base", "small", "medium", "large-v3-turbo"]
-          flag: "--model"
-        - name: language
-          label: "Language (blank = auto-detect)"
-          type: text
-          default: ""
-          placeholder: "en, es, fr, ja, or leave blank"
-          flag: "--language"
-        - name: format
-          label: "Export Format"
-          type: select
-          default: "txt"
-          options: ["txt", "srt", "vtt"]
-          flag: "--format"
-        - name: vad_filter
-          label: "Skip Silence (VAD Filter)"
-          type: bool
-          default: true
-          flag: "--vad"
-    webui:
-      kind: webui
-      label: "Launch WebUI"
-      description: "Open a clean local Gradio drag-and-drop transcription interface."
-      command: ["{python}", "{runner}", "webui", "--host", "{host}", "--port", "{port}", "{tier_args}"]
-      working_dir: space
-      default_port: 7861
-      ready_pattern: "Running on local URL|127\\.0\\.0\\.1"
-      health_path: "/"
+      - name: input_file
+        label: Audio / Video File Path
+        type: file
+        required: true
+        placeholder: /path/to/audio.mp3 or recording.wav
+        flag: --input
+        help: Supports MP3, WAV, FLAC, M4A, MP4, MKV via bundled ffmpeg.
+      - name: model
+        label: Whisper Model
+        type: select
+        default: small
+        options:
+        - tiny
+        - base
+        - small
+        - medium
+        - large-v3-turbo
+        flag: --model
+      - name: language
+        label: Language (blank = auto-detect)
+        type: text
+        default: ''
+        placeholder: en, es, fr, ja, or leave blank
+        flag: --language
+      - name: format
+        label: Export Format
+        type: select
+        default: txt
+        options:
+        - txt
+        - srt
+        - vtt
+        flag: --format
+      - name: vad_filter
+        label: Skip Silence (VAD Filter)
+        type: bool
+        default: true
+        flag: --vad

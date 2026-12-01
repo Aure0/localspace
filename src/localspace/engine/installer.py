@@ -131,18 +131,46 @@ def apply_patches(
             filter_requirements_file(target, target, [rule.pattern])
 
 
+_UV_NOISE_PREFIXES = (
+    "DEBUG Unnecessary package:",
+    "DEBUG Found workspace root:",
+    "DEBUG Adding root workspace member:",
+    "DEBUG Skipping `pyproject.toml`",
+    "DEBUG Searching for user configuration",
+    "DEBUG Tried ",
+    "DEBUG Checking cache for",
+    "DEBUG Found stale response",
+    "DEBUG Found not-modified response",
+    "DEBUG Found fresh response",
+    "DEBUG Sending revalidation request",
+    "DEBUG Sending fresh GET request",
+    "DEBUG No cache entry for:",
+    "DEBUG Adding transitive dependency",
+    "DEBUG Searching for a compatible version",
+    "DEBUG Recording",
+)
+
+
 def _run_stream(
     cmd: list[str],
     cwd: Path | None,
     env: dict[str, str],
     log: Callable[[str], None],
+    *,
+    raw_log_fh=None,
+    filter_uv_noise: bool = False,
+    quiet_cmd: bool = False,
 ) -> int:
-    log(f"$ {' '.join(cmd)}")
+    if not quiet_cmd:
+        log(f"$ {' '.join(cmd)}")
+    run_env = dict(env)
+    run_env.setdefault("PYTHONUNBUFFERED", "1")
+    run_env.setdefault("PYTHONIOENCODING", "utf-8")
     creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if is_windows() else 0
     proc = subprocess.Popen(
         cmd,
         cwd=str(cwd) if cwd else None,
-        env=env,
+        env=run_env,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -154,9 +182,18 @@ def _run_stream(
     assert proc.stdout is not None
     for line in proc.stdout:
         line_clean = line.rstrip("\r\n")
-        if line_clean:
-            log(f"  {line_clean}")
-    return proc.wait()
+        if not line_clean:
+            continue
+        if filter_uv_noise and line_clean.startswith(_UV_NOISE_PREFIXES):
+            if raw_log_fh is not None:
+                raw_log_fh.write(f"  {line_clean}\n")
+                raw_log_fh.flush()
+            continue
+        log(f"  {line_clean}")
+    rc = proc.wait()
+    if not quiet_cmd:
+        log(f"  [exit code {rc}]")
+    return rc
 
 
 def select_github_release_assets(
@@ -399,20 +436,36 @@ def _install_github_release(
     return binary_path
 
 
-def _install_bundled_runner(recipe: Recipe, log: Callable[[str], None]) -> Path | None:
+def sync_bundled_runner(
+    recipe: Recipe,
+    log: Callable[[str], None] | None = None,
+) -> Path | None:
+    """Copy a Space's bundled runner script AND shared ``_studio_kit.py`` helper into its space dir."""
     if not recipe.install.bundled_runner:
         return None
-    src = Path(__file__).resolve().parent.parent / "runners" / recipe.install.bundled_runner
+    runners_pkg = Path(__file__).resolve().parent.parent / "runners"
+    src = runners_pkg / recipe.install.bundled_runner
     if not src.exists():
         raise InstallError(f"Bundled runner script missing: {src}")
     dest_dir = get_space_runners_dir(recipe.id)
     dest_dir.mkdir(parents=True, exist_ok=True)
+
+    # Always sync shared _studio_kit.py so all Studio WebUIs share the theme & live log framework
+    studio_kit = runners_pkg / "_studio_kit.py"
+    if studio_kit.exists():
+        shutil.copy2(studio_kit, dest_dir / "_studio_kit.py")
+
     dest = dest_dir / src.name
     shutil.copy2(src, dest)
     if is_linux():
         dest.chmod(dest.stat().st_mode | stat.S_IEXEC)
-    log(f"Installed LocalSpace runner -> {dest}")
+    if log:
+        log(f"Installed LocalSpace Studio runner -> {dest}")
     return dest
+
+
+def _install_bundled_runner(recipe: Recipe, log: Callable[[str], None]) -> Path | None:
+    return sync_bundled_runner(recipe, log=log)
 
 
 def _write_torch_constraints(
@@ -454,6 +507,7 @@ def _install_python_space(
     log_file: Path,
     log: Callable[[str], None],
     progress_cb: ProgressCallback | None,
+    raw_log_fh=None,
 ) -> None:
     from localspace.state import load_config
 
@@ -472,42 +526,50 @@ def _install_python_space(
     # Step 1: Clone or update repository if python_git
     if progress_cb:
         progress_cb(1, total_steps, "Fetching source & applying patches")
+    log("── Step 1/6: Source repository & compatibility patches ──")
     if recipe.install.strategy == "python_git":
         if not recipe.install.git_repo:
             raise InstallError("python_git recipe is missing git_repo.")
         env_git = build_managed_env(extra=global_env)
         if repo_dir.exists() and (repo_dir / ".git").exists():
             log(f"Updating existing repository at {repo_dir}...")
-            _run_stream(["git", "pull", "--ff-only"], cwd=repo_dir, env=env_git, log=log)
+            _run_stream(["git", "pull", "--ff-only"], cwd=repo_dir, env=env_git, log=log, raw_log_fh=raw_log_fh)
         else:
             if repo_dir.exists():
                 shutil.rmtree(repo_dir)
-            cmd = ["git", "clone", "--depth", "1"]
+            cmd = ["git", "clone", "--depth", "1", "--progress"]
             if git_ref:
                 cmd.extend(["--branch", git_ref])
             cmd.extend([recipe.install.git_repo, str(repo_dir)])
-            rc = _run_stream(cmd, cwd=space_dir, env=env_git, log=log)
+            rc = _run_stream(cmd, cwd=space_dir, env=env_git, log=log, raw_log_fh=raw_log_fh)
             if rc != 0:
                 raise InstallError(f"Failed to clone {recipe.install.git_repo} (exit {rc}).")
         state.repo_path = str(repo_dir)
         if recipe.install.patches:
             apply_patches(repo_dir, recipe.install.patches, compute_plan.backend, log)
+    else:
+        log(f"Strategy '{recipe.install.strategy}' uses managed PyPI wheels (no git clone needed).")
 
     # Step 2: Provision isolated Python via uv
     if progress_cb:
         progress_cb(2, total_steps, f"Creating isolated Python {python_ver} venv")
+    log(f"── Step 2/6: Provisioning isolated Python {python_ver} venv at {venv_dir} ──")
     env_uv = build_managed_env(extra=global_env)
     if not venv_dir.exists() or not get_venv_python(venv_dir).exists():
         rc = _run_stream(
-            [str(uv_exe), "venv", str(venv_dir), "--python", python_ver, "--seed"],
+            [str(uv_exe), "venv", str(venv_dir), "--python", python_ver, "--seed", "-v"],
             cwd=space_dir,
             env=env_uv,
             log=log,
+            raw_log_fh=raw_log_fh,
+            filter_uv_noise=True,
         )
         if rc != 0:
             raise InstallError(
                 f"Failed to create Python {python_ver} virtual environment."
             )
+    else:
+        log(f"Reusing existing isolated virtual environment: {venv_dir}")
     venv_python = get_venv_python(venv_dir)
     state.venv_path = str(venv_dir)
     state.python_version = python_ver
@@ -515,6 +577,7 @@ def _install_python_space(
     # Step 3: Install hardware-matched PyTorch & ONNX Runtime FIRST
     if progress_cb:
         progress_cb(3, total_steps, f"Installing {compute_plan.backend.upper()} runtime libraries")
+    log(f"── Step 3/6: Hardware-matched runtime libraries ({compute_plan.backend.upper()} / {compute_plan.torch_index_tag}) ──")
     env_venv = build_managed_env(extra=global_env, venv_dir=venv_dir)
     torch_constraints: Path | None = None
     if recipe.install.torch_required:
@@ -524,17 +587,27 @@ def _install_python_space(
             else p
             for p in recipe.install.torch_packages
         ]
+        log(f"PyTorch packages: {', '.join(torch_pkgs)}")
+        log(f"PyTorch wheel index: {compute_plan.torch_index_url}")
         cmd_torch = [
             str(uv_exe),
             "pip",
             "install",
+            "-v",
             "--python",
             str(venv_python),
             "--index-url",
             compute_plan.torch_index_url,
             *torch_pkgs,
         ]
-        rc = _run_stream(cmd_torch, cwd=space_dir, env=env_venv, log=log)
+        rc = _run_stream(
+            cmd_torch,
+            cwd=space_dir,
+            env=env_venv,
+            log=log,
+            raw_log_fh=raw_log_fh,
+            filter_uv_noise=True,
+        )
         if rc != 0:
             raise InstallError(
                 f"Failed to install PyTorch ({compute_plan.torch_index_tag}). See log: {log_file}"
@@ -545,29 +618,38 @@ def _install_python_space(
             space_dir / ".localspace-torch-constraints.txt",
             env_venv,
         )
+        if torch_constraints:
+            pinned = torch_constraints.read_text(encoding="utf-8").strip().replace("\n", ", ")
+            log(f"Locked PyTorch constraints: {pinned}")
 
     if recipe.install.onnxruntime_required:
         ort_pkg = compute_plan.onnxruntime_package
+        log(f"Installing ONNX Runtime package: {ort_pkg}")
         rc = _run_stream(
-            [str(uv_exe), "pip", "install", "--python", str(venv_python), ort_pkg],
+            [str(uv_exe), "pip", "install", "-v", "--python", str(venv_python), ort_pkg],
             cwd=space_dir,
             env=env_venv,
             log=log,
+            raw_log_fh=raw_log_fh,
+            filter_uv_noise=True,
         )
         if rc != 0 and ort_pkg == "onnxruntime-gpu":
             log("onnxruntime-gpu install failed — falling back cleanly to onnxruntime (CPU)...")
             rc = _run_stream(
-                [str(uv_exe), "pip", "install", "--python", str(venv_python), "onnxruntime"],
+                [str(uv_exe), "pip", "install", "-v", "--python", str(venv_python), "onnxruntime"],
                 cwd=space_dir,
                 env=env_venv,
                 log=log,
+                raw_log_fh=raw_log_fh,
+                filter_uv_noise=True,
             )
         if rc != 0:
             raise InstallError("Failed to install onnxruntime.")
 
     # Step 4: Install filtered requirements & extra packages with PyTorch constraint lock
     if progress_cb:
-        progress_cb(4, total_steps, "Installing AI project dependencies")
+        progress_cb(4, total_steps, "Installing AI project & Studio UI dependencies")
+    log("── Step 4/6: Installing AI project & Studio UI dependencies ──")
     install_args: list[str] = []
     for req_rel in recipe.install.requirements_files:
         src_req = repo_dir / req_rel
@@ -576,16 +658,18 @@ def _install_python_space(
             continue
         filtered = space_dir / f".localspace-{Path(req_rel).name}"
         filter_requirements_file(src_req, filtered, recipe.install.skip_packages)
+        log(f"  Filtered requirements -> {filtered}")
         install_args.extend(["-r", str(filtered)])
 
     if recipe.install.extra_packages:
+        log(f"  Recipe packages: {', '.join(recipe.install.extra_packages)}")
         install_args.extend(recipe.install.extra_packages)
     if eff.extra_pip_packages:
-        log(f"  Adding user-configured extra pip packages: {', '.join(eff.extra_pip_packages)}")
+        log(f"  User-configured extra pip packages: {', '.join(eff.extra_pip_packages)}")
         install_args.extend(eff.extra_pip_packages)
 
     if install_args:
-        base_pip = [str(uv_exe), "pip", "install", "--python", str(venv_python)]
+        base_pip = [str(uv_exe), "pip", "install", "-v", "--python", str(venv_python)]
         if recipe.install.torch_required:
             base_pip.extend(
                 [
@@ -597,7 +681,14 @@ def _install_python_space(
             )
             if torch_constraints is not None:
                 base_pip.extend(["--constraint", str(torch_constraints)])
-        rc = _run_stream([*base_pip, *install_args], cwd=space_dir, env=env_venv, log=log)
+        rc = _run_stream(
+            [*base_pip, *install_args],
+            cwd=space_dir,
+            env=env_venv,
+            log=log,
+            raw_log_fh=raw_log_fh,
+            filter_uv_noise=True,
+        )
         if rc != 0:
             log("Retrying dependency install with --no-build-isolation (self-heal)...")
             rc = _run_stream(
@@ -605,28 +696,62 @@ def _install_python_space(
                 cwd=space_dir,
                 env=env_venv,
                 log=log,
+                raw_log_fh=raw_log_fh,
+                filter_uv_noise=True,
             )
         if rc != 0:
             raise InstallError(f"Dependency installation failed (exit {rc}). Log: {log_file}")
 
     if recipe.install.editable_no_deps and repo_dir.exists():
+        log(f"Installing repository editable package (--no-deps): {repo_dir}")
         rc = _run_stream(
-            [str(uv_exe), "pip", "install", "--python", str(venv_python), "--no-deps", "-e", str(repo_dir)],
+            [str(uv_exe), "pip", "install", "-v", "--python", str(venv_python), "--no-deps", "-e", str(repo_dir)],
             cwd=repo_dir,
             env=env_venv,
             log=log,
+            raw_log_fh=raw_log_fh,
+            filter_uv_noise=True,
         )
         if rc != 0:
             raise InstallError("Failed editable package install (--no-deps).")
 
-    # Step 5: Copy bundled LocalSpace runner if configured
+    # Step 5: Copy bundled LocalSpace Studio runner & shared studio kit
     if progress_cb:
-        progress_cb(5, total_steps, "Configuring terminal runner")
+        progress_cb(5, total_steps, "Configuring LocalSpace Studio runner")
+    log("── Step 5/6: Configuring LocalSpace Studio runner ──")
     runner_path = _install_bundled_runner(recipe, log)
 
-    # Step 6: Verification smoke test
+    # Step 6: Verification smoke test + runtime summary
     if progress_cb:
-        progress_cb(6, total_steps, "Running post-install verification")
+        progress_cb(6, total_steps, "Running post-install verification & runtime check")
+    log("── Step 6/6: Post-install verification & runtime diagnostics ──")
+    diag_script = (
+        "import importlib.metadata as im, sys\n"
+        "pkgs = list(im.distributions())\n"
+        "print(f'Python: {sys.version.split()[0]} ({sys.executable}) | {len(pkgs)} packages installed')\n"
+        "for name in ('torch', 'torchvision', 'gradio', 'transformers', 'diffusers', 'spandrel', 'onnxruntime'):\n"
+        "    try:\n"
+        "        print(f'  {name} == {im.version(name)}')\n"
+        "    except Exception:\n"
+        "        pass\n"
+        "try:\n"
+        "    import torch\n"
+        "    if torch.cuda.is_available():\n"
+        "        print(f'  CUDA Active: {torch.cuda.get_device_name(0)} (CUDA {torch.version.cuda})')\n"
+        "    else:\n"
+        "        print('  Compute Device: CPU')\n"
+        "except Exception:\n"
+        "    pass\n"
+    )
+    _run_stream(
+        [str(venv_python), "-c", diag_script],
+        cwd=space_dir,
+        env=env_venv,
+        log=log,
+        raw_log_fh=raw_log_fh,
+        quiet_cmd=True,
+    )
+
     if recipe.install.verify_command:
         repl = {
             "{python}": str(venv_python),
@@ -644,6 +769,7 @@ def _install_python_space(
             cwd=repo_dir if repo_dir.exists() else space_dir,
             env=env_venv,
             log=log,
+            raw_log_fh=raw_log_fh,
         )
         if rc != 0:
             raise InstallError(f"Post-install verification failed (exit {rc}). Log: {log_file}")
@@ -658,7 +784,7 @@ def install_space(
     log_cb: LogCallback | None = None,
     progress_cb: ProgressCallback | None = None,
 ) -> SpaceInstallState:
-    """Install a Local Space end-to-end with hardware-matched packages and verification."""
+    """Install a Local Space end-to-end with hardware-matched packages and verbose logging."""
     ensure_base_dirs()
     from localspace.state import load_config
     from localspace.system.compat import resolve_space_compute_plan
@@ -670,10 +796,12 @@ def install_space(
     with log_file.open("w", encoding="utf-8") as log_fh:
 
         def log(msg: str) -> None:
-            log_fh.write(msg + "\n")
+            ts = datetime.now().strftime("%H:%M:%S")
+            stamped = f"[{ts}] {msg}"
+            log_fh.write(stamped + "\n")
             log_fh.flush()
             if log_cb:
-                log_cb(msg)
+                log_cb(stamped)
 
         state = load_space_state(recipe.id)
         state.status = "installing"
@@ -689,6 +817,8 @@ def install_space(
             log(
                 f"Compute Plan: {compute_plan.backend.upper()} ({compute_plan.torch_index_tag}) — {compute_plan.reason}"
             )
+            log(f"Install Dir: {get_space_dir(recipe.id)}")
+            log(f"Full Log File: {log_file}")
 
             if profile.disk_free_gb > 0 and profile.disk_free_gb < 0.3:
                 raise InstallError(f"Insufficient disk space ({profile.disk_free_gb:.2f} GB free).")
@@ -720,11 +850,20 @@ def install_space(
                     )
                 if recipe.install.verify_command:
                     cmd = [c.replace("{binary}", str(binary_path)) for c in recipe.install.verify_command]
-                    rc = _run_stream(cmd, cwd=space_dir, env=env, log=log)
+                    rc = _run_stream(cmd, cwd=space_dir, env=env, log=log, raw_log_fh=log_fh)
                     if rc != 0:
                         raise InstallError(f"Verification command exited with code {rc}.")
             else:
-                _install_python_space(recipe, compute_plan, state, space_dir, log_file, log, progress_cb)
+                _install_python_space(
+                    recipe,
+                    compute_plan,
+                    state,
+                    space_dir,
+                    log_file,
+                    log,
+                    progress_cb,
+                    raw_log_fh=log_fh,
+                )
 
             state.status = "installed"
             state.verified = True

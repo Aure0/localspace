@@ -23,7 +23,8 @@ Configure global defaults in **Tab `5` (`⚙ Settings`)** or with `localspace co
 | `default_fit_filter` | `"all"` | Default hardware fit filter: `all`, `runs_great`, `cpu_friendly`, or `compatible` |
 | `telemetry_interval_sec` | `2.0` | Live CPU/RAM/GPU sparkline refresh interval (`0.5`–`30.0` seconds) |
 | `default_host` | `"127.0.0.1"` | Default WebUI/server bind address (use `0.0.0.0` to expose on your LAN) |
-| `auto_open_browser` | `false` | Automatically open the default browser when a supervised WebUI reports ready |
+| `auto_open_browser` | `true` | Automatically open the Space Studio window as soon as its local server reports ready |
+| `open_in_app_window` | `true` | Launch Space Studios in a clean standalone desktop app window (`msedge`/`chrome --app=`) with browser fallback |
 | `auto_download_default_model` | `true` | Automatically fetch the recommended default model on first launch if missing |
 | `prefer_cpu` | `false` | Force CPU compute backend globally across all Spaces |
 | `torch_index_override` | `"auto"` | Pin PyTorch wheel index (`auto`, `cu128`, `cu126`, `cu124`, `cu121`, `cu118`, `cpu`) |
